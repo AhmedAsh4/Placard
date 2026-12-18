@@ -9,7 +9,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 
@@ -123,17 +123,92 @@ function serviceWorkerVersionPlugin(version: string): Plugin {
   };
 }
 
+function multiPageDevRoutingPlugin(): Plugin {
+  const webDir = fileURLToPath(new URL("./web", import.meta.url));
+  const publicDir = join(webDir, "public");
+  const notFoundHtmlPath = join(webDir, "404.html");
+  const knownRoutes = new Set(["/", "/index.html", "/privacy.html", "/404.html"]);
+  const internalPrefixes = ["/@", "/src/", "/node_modules/", "/__vite", "/api/"];
+
+  function isExistingStaticFile(pathname: string): boolean {
+    const cleanRel = pathname.replace(/^\/+/, "");
+    if (!cleanRel) return false;
+    for (const base of [webDir, publicDir]) {
+      const candidate = resolve(base, cleanRel);
+      if (!candidate.startsWith(base)) continue;
+      if (existsSync(candidate) && statSync(candidate).isFile()) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  return {
+    name: "multi-page-dev-routing",
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        if (req.method !== "GET" || !req.url) {
+          next();
+          return;
+        }
+        try {
+          const parsed = new URL(req.url, "http://localhost");
+          const pathname = parsed.pathname;
+
+          if (pathname === "/privacy" || pathname === "/privacy/") {
+            req.url = `/privacy.html${parsed.search}`;
+            next();
+            return;
+          }
+
+          const accept = req.headers.accept ?? "";
+          const isHtmlNav = accept.includes("text/html") && !accept.includes("*/*;q=0.1");
+          if (
+            isHtmlNav &&
+            !knownRoutes.has(pathname) &&
+            !internalPrefixes.some((p) => pathname.startsWith(p)) &&
+            !isExistingStaticFile(pathname) &&
+            existsSync(notFoundHtmlPath)
+          ) {
+            const rawHtml = readFileSync(notFoundHtmlPath, "utf-8");
+            const transformed = await server.transformIndexHtml(req.url, rawHtml);
+            res.statusCode = 404;
+            res.setHeader("Content-Type", "text/html; charset=utf-8");
+            res.end(transformed);
+            return;
+          }
+
+          next();
+        } catch (err) {
+          next(err);
+        }
+      });
+    },
+  };
+}
+
 export default defineConfig({
   root: "web",
   publicDir: "public",
   define: {
     __PLACARD_DATA_VERSION__: JSON.stringify(DATA_VERSION),
   },
-  plugins: [externalizeOrtWasmPlugin(), serviceWorkerVersionPlugin(DATA_VERSION)],
+  plugins: [
+    multiPageDevRoutingPlugin(),
+    externalizeOrtWasmPlugin(),
+    serviceWorkerVersionPlugin(DATA_VERSION),
+  ],
   build: {
     outDir: "../dist",
     emptyOutDir: true,
     target: "es2022",
+    rollupOptions: {
+      input: {
+        index: fileURLToPath(new URL("./web/index.html", import.meta.url)),
+        privacy: fileURLToPath(new URL("./web/privacy.html", import.meta.url)),
+        notFound: fileURLToPath(new URL("./web/404.html", import.meta.url)),
+      },
+    },
   },
   worker: {
     format: "es",

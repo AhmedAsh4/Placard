@@ -11,6 +11,7 @@ function versioned(path) {
 
 const SHELL_PRECACHE = [
   "/",
+  "/privacy",
   "/manifest.webmanifest",
   "/icons/icon.svg",
   "/icons/icon-192.png",
@@ -75,17 +76,38 @@ async function cacheFirst(request, cacheName) {
   return res;
 }
 
+function navigationCacheKey(pathname) {
+  if (pathname === "/" || pathname === "/index.html") {
+    return "/";
+  }
+  if (pathname === "/privacy" || pathname === "/privacy/" || pathname === "/privacy.html") {
+    return "/privacy";
+  }
+  return null;
+}
+
 async function networkFirstNavigation(request) {
   const cache = await caches.open(SHELL_CACHE);
+  const url = new URL(request.url);
+  const cacheKey = navigationCacheKey(url.pathname);
   try {
     const res = await fetch(request);
-    if (res && res.ok && res.status === 200) {
-      await cache.put("/", res.clone());
+    if (cacheKey !== null && res && res.ok && res.status === 200) {
+      await cache.put(cacheKey, res.clone());
     }
     return res;
   } catch (err) {
-    const fallback = (await cache.match(request)) || (await cache.match("/"));
-    if (fallback) return fallback;
+    if (cacheKey !== null) {
+      const cached = (await cache.match(cacheKey)) || (await cache.match(request));
+      if (cached) return cached;
+      if (cacheKey === "/privacy") {
+        const homeFallback = await cache.match("/");
+        if (homeFallback) return homeFallback;
+      }
+    } else {
+      const cached = await cache.match(request);
+      if (cached) return cached;
+    }
     throw err;
   }
 }

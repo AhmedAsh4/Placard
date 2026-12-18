@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#F6F4EF" />
+  <meta name="robots" content="noindex" />
+  <title>404 — Page Not Found · Placard</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/styles/tokens.css" />
+  <link rel="stylesheet" href="/src/styles/subpage.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <a href="/" class="wordmark" aria-label="Placard Home">PLACARD</a>
+      <div class="top-bar-actions">
+        <a href="/privacy" class="btn-ghost">Privacy</a>
+        <a href="/" class="btn-ghost">Home</a>
+      </div>
+    </header>
+
+    <main>
+      <section class="notfound-wrap" aria-label="Page not found">
+        <div class="empty-frame-mat">
+          <div class="empty-frame-well">
+            <svg class="hang-mark" viewBox="0 0 64 36" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true">
+              <circle cx="32" cy="6" r="3"></circle>
+              <path d="M29.5 8.5L10 29M34.5 8.5L54 29"></path>
+              <line x1="6" y1="29" x2="58" y2="29"></line>
+            </svg>
+            <p class="empty-kicker">Catalogue · No. 404</p>
+            <h1 class="empty-display">Unlisted Room</h1>
+          </div>
+        </div>
+
+        <article class="wall-placard" aria-label="Museum wall placard">
+          <div class="placard-head-row">
+            <h2 class="placard-title">Page Not Found</h2>
+            <span class="match-pill">HTTP 404</span>
+          </div>
+          <p class="placard-byline">Unknown Provenance, Undated</p>
+          <p class="placard-details">
+            This wall or catalogue path does not exist in the Placard archive. Return to the
+            main gallery to match a photograph or search by mood.
+          </p>
+          <div class="placard-footer">
+            <span>Placard Archive · 4 Museums · 14,751 Works</span>
+            <a href="/" class="inline-link">Return Home &rarr;</a>
+          </div>
+        </article>
+
+        <div class="notfound-actions">
+          <a href="/" class="btn-primary">Return to Gallery</a>
+          <a href="/?vibe=moody+rainy+night" class="btn-secondary">Try a Mood Search</a>
+          <a href="/privacy" class="btn-ghost">Privacy</a>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

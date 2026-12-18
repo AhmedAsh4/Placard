@@ -12,8 +12,16 @@
   <meta property="og:url" content="https://placard.ahmedashraaff.dev/" />
   <meta property="og:title" content="Placard: Find Your Visual Art Twin" />
   <meta property="og:description" content="Match a photo or a mood to 14,751 public-domain artworks from four museums. On-device AI, and your photo never leaves your browser." />
-  <meta property="og:image" content="https://placard.ahmedashraaff.dev/icons/icon-512.png" />
-  <meta name="twitter:card" content="summary" />
+  <meta property="og:image" content="https://placard.ahmedashraaff.dev/og-image.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Placard archival diptych matching a rainy street photograph with Gustave Caillebotte's Paris Street; Rainy Day, a 5-color harmony strip, and a museum wall placard." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Placard: Find Your Visual Art Twin" />
+  <meta name="twitter:description" content="Match a photo or a mood to 14,751 public-domain artworks from four museums. On-device AI, and your photo never leaves your browser." />
+  <meta name="twitter:image" content="https://placard.ahmedashraaff.dev/og-image.png" />
+  <meta name="twitter:image:alt" content="Placard archival diptych matching a rainy street photograph with Gustave Caillebotte's Paris Street; Rainy Day." />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
@@ -30,6 +38,7 @@
         <button type="button" class="btn-ghost" id="galleryBtn">
           Gallery <span class="gallery-count" id="galleryCount" hidden>0</span>
         </button>
+        <a href="/privacy" class="btn-ghost" id="privacyLink">Privacy</a>
         <button type="button" class="btn-ghost" id="aboutBtn">About</button>
       </div>
     </header>
@@ -332,25 +341,69 @@
         <button type="button" class="btn-ghost" id="closeModalBtn">Close</button>
       </div>
       <div class="modal-body">
-        <p>
-          <strong>Placard</strong> pairs photographs and mood queries with open-access works from
-          <strong>The Met</strong>, <strong>Art Institute of Chicago</strong>,
-          <strong>Cleveland Museum of Art</strong>, and <strong>National Gallery of Art</strong>.
-          Encoding, CIELAB reranking, and sharded archive search run locally in a Web Worker.
-        </p>
-        <ul class="arch-list">
-          <li><span>Encoder</span><strong>CLIP ViT-B/32 (Transformers.js)</strong></li>
-          <li><span>Index</span><strong>4-Museum CC0 Shards (int4)</strong></li>
-          <li><span>Rerank</span><strong>CIELAB + Metadata Boost</strong></li>
-          <li><span>Privacy</span><strong>100% Local · Zero Image Upload</strong></li>
-          <li><span>Offline</span><strong id="offlineStatusText">Checking cache…</strong></li>
-        </ul>
-        <div class="museum-toggles-section">
-          <p class="museum-toggles-label">Museum Archives (loaded on demand)</p>
-          <div class="museum-toggle-list" id="museumToggleList"></div>
+        <div class="modal-tabs-row">
+          <div class="mode-toggle" role="tablist" aria-label="About and Privacy">
+            <button
+              type="button"
+              class="mode-btn active"
+              id="aboutTabBtn"
+              role="tab"
+              aria-selected="true"
+              aria-controls="aboutTabPanel"
+            >About</button>
+            <button
+              type="button"
+              class="mode-btn"
+              id="privacyTabBtn"
+              role="tab"
+              aria-selected="false"
+              aria-controls="privacyTabPanel"
+            >Privacy</button>
+          </div>
         </div>
-        <div class="modal-actions">
-          <button type="button" class="btn-secondary" id="installAppBtn" hidden>Install App</button>
+
+        <div id="aboutTabPanel" class="modal-tab-panel" role="tabpanel" aria-labelledby="aboutTabBtn">
+          <p>
+            <strong>Placard</strong> pairs photographs and mood queries with open-access works from
+            <strong>The Met</strong>, <strong>Art Institute of Chicago</strong>,
+            <strong>Cleveland Museum of Art</strong>, and <strong>National Gallery of Art</strong>.
+            Encoding, CIELAB reranking, and sharded archive search run locally in a Web Worker.
+          </p>
+          <ul class="arch-list">
+            <li><span>Encoder</span><strong>CLIP ViT-B/32 (Transformers.js)</strong></li>
+            <li><span>Index</span><strong>4-Museum CC0 Shards (int4)</strong></li>
+            <li><span>Rerank</span><strong>CIELAB + Metadata Boost</strong></li>
+            <li><span>Privacy</span><strong>100% Local · Zero Image Upload</strong></li>
+            <li><span>Offline</span><strong id="offlineStatusText">Checking cache…</strong></li>
+          </ul>
+          <div class="museum-toggles-section">
+            <p class="museum-toggles-label">Museum Archives (loaded on demand)</p>
+            <div class="museum-toggle-list" id="museumToggleList"></div>
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn-secondary" id="installAppBtn" hidden>Install App</button>
+          </div>
+        </div>
+
+        <div id="privacyTabPanel" class="modal-tab-panel" role="tabpanel" aria-labelledby="privacyTabBtn" hidden>
+          <p>
+            Photos you drop or paste and mood queries you type are embedded and matched locally inside a
+            browser Web Worker. Your photographs never leave your device.
+          </p>
+          <ul class="arch-list">
+            <li><span>Photos &amp; Queries</span><strong>100% On-Device (Web Worker)</strong></li>
+            <li><span>Tracking &amp; Cookies</span><strong>None · Zero Analytics</strong></li>
+            <li><span>Browser Storage</span><strong>Saved Gallery &amp; Archive Prefs</strong></li>
+            <li><span>Museum Proxy (/api/img)</span><strong>Public Museum CDNs Only</strong></li>
+          </ul>
+          <p class="privacy-tab-note">
+            Running search for the first time downloads CLIP ONNX weights and WASM runtime files from
+            <strong>Hugging Face</strong> and <strong>jsDelivr</strong> directly to browser cache;
+            typography loads from <strong>Google Fonts</strong>.
+          </p>
+          <div class="modal-actions">
+            <a href="/privacy" class="btn-secondary">Read Full Privacy Notice &rarr;</a>
+          </div>
         </div>
       </div>
     </div>

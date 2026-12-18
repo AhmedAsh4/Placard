@@ -44,6 +44,9 @@ def main() -> int:
     # 2. Required static files & routing isolation
     for rel in (
         "index.html",
+        "privacy.html",
+        "404.html",
+        "og-image.png",
         "_routes.json",
         "_headers",
         "sw.js",
@@ -55,6 +58,10 @@ def main() -> int:
     ):
         if not (dist / rel).is_file():
             fail(f"Missing required dist asset: {rel}")
+
+    index_html = (dist / "index.html").read_text(encoding="utf-8")
+    if "og-image.png" not in index_html or 'property="og:image" content="https://placard.ahmedashraaff.dev/icons/icon-512.png"' in index_html:
+        fail("dist/index.html missing og-image.png Open Graph metadata")
 
     sw_text = (dist / "sw.js").read_text(encoding="utf-8")
     if "__PLACARD_DATA_VERSION__" in sw_text:

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#F6F4EF" />
+  <title>Privacy — Placard</title>
+  <meta name="description" content="How Placard matches photographs and mood queries 100% locally in your browser without uploading your photos or using analytics." />
+  <link rel="canonical" href="https://placard.ahmedashraaff.dev/privacy" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Placard" />
+  <meta property="og:url" content="https://placard.ahmedashraaff.dev/privacy" />
+  <meta property="og:title" content="Privacy — Placard" />
+  <meta property="og:description" content="On-device visual art matching: your photographs never leave your browser, with zero tracking cookies or analytics." />
+  <meta property="og:image" content="https://placard.ahmedashraaff.dev/og-image.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Placard archival diptych matching a rainy street photograph with Gustave Caillebotte's Paris Street; Rainy Day." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Privacy — Placard" />
+  <meta name="twitter:description" content="On-device visual art matching: your photographs never leave your browser, with zero tracking cookies or analytics." />
+  <meta name="twitter:image" content="https://placard.ahmedashraaff.dev/og-image.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/styles/tokens.css" />
+  <link rel="stylesheet" href="/src/styles/subpage.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <a href="/" class="wordmark" aria-label="Placard Home">PLACARD</a>
+      <div class="top-bar-actions">
+        <a href="/" class="btn-ghost">&larr; Gallery</a>
+      </div>
+    </header>
+
+    <main>
+      <article class="doc-wrap">
+        <p class="doc-kicker">Privacy Notice · Local-First Architecture</p>
+        <h1 class="doc-title">Your photographs never leave your browser.</h1>
+        <p class="doc-lead">
+          Placard runs CLIP encoding, quantized museum archive search, CIELAB color reranking,
+          and PNG placard export locally inside your browser. There are no user accounts,
+          no tracking cookies, and no upload endpoint for your photos.
+        </p>
+
+        <ul class="spec-card" aria-label="Privacy summary">
+          <li><span>Photo &amp; Mood Inference</span><strong>100% On-Device (Web Worker)</strong></li>
+          <li><span>Tracking, Ads &amp; Cookies</span><strong>None · Zero Analytics</strong></li>
+          <li><span>Local Persistence</span><strong>My Gallery &amp; Museum Toggles Only</strong></li>
+          <li><span>Export Proxy (/api/img)</span><strong>Allowlisted Public Museum CDNs Only</strong></li>
+        </ul>
+
+        <section class="doc-section" aria-labelledby="sec-on-device">
+          <p class="section-kicker">01 · On-Device Processing</p>
+          <h2 class="section-title" id="sec-on-device">Photo &amp; Mood Matching</h2>
+          <p>
+            When you drop, paste, select, or crop a photograph, Placard prepares a
+            <code>224×224</code> image tensor on an offscreen browser canvas and transfers it
+            to a dedicated Web Worker running <strong>CLIP ViT-B/32</strong> via
+            Transformers.js and ONNX Runtime WebAssembly.
+          </p>
+          <p>
+            Vector cosine scans against the <code>14,751</code> public-domain works, CIELAB
+            palette reranking, multimodal word steering, gallery walks, and 4:5 PNG exports
+            execute entirely on your device. Placard never uploads your photographs, focus
+            crops, or mood prompts to any server.
+          </p>
+        </section>
+
+        <section class="doc-section" aria-labelledby="sec-storage">
+          <p class="section-kicker">02 · Local Browser Storage</p>
+          <h2 class="section-title" id="sec-storage">What Stays in Your Browser</h2>
+          <p>
+            Placard does not set cookies or store personal profiles. Only your explicit
+            preferences and offline caches are kept locally in browser storage, and you can
+            clear them at any time via your browser settings or My Gallery:
+          </p>
+          <ul class="detail-list">
+            <li>
+              <strong>My Gallery (<code>placard-gallery-db</code>):</strong> Hearted museum
+              artworks are stored in IndexedDB (with a <code>localStorage</code> fallback under
+              <code>placard.saved.v1</code>) so your saved collection persists across visits.
+            </li>
+            <li>
+              <strong>Museum Archive Toggles (<code>placard.museums.v1</code>):</strong> Stores
+              which of the four museum shards you chose to enable in <code>localStorage</code>.
+            </li>
+            <li>
+              <strong>Offline &amp; Model Caches:</strong> The service worker caches the app
+              shell, sample photos, and museum shards locally in Cache Storage
+              (<code>placard-shell-*</code>, <code>placard-data-*</code>,
+              <code>placard-runtime-v1</code>), while Transformers.js caches downloaded model
+              weights in <code>transformers-cache</code> so subsequent searches work faster and
+              offline.
+            </li>
+          </ul>
+        </section>
+
+        <section class="doc-section" aria-labelledby="sec-network">
+          <p class="section-kicker">03 · Network &amp; Third Parties</p>
+          <h2 class="section-title" id="sec-network">Network Requests Placard Makes</h2>
+          <p>
+            Although inference is local, loading the app and displaying museum thumbnails
+            requires fetching static assets and public-domain artwork files from these hosts:
+          </p>
+          <ul class="detail-list">
+            <li>
+              <strong>Static App &amp; Archive Shards:</strong> Served from Cloudflare Workers
+              Static Assets (including quantized <code>/data/embeddings-*.bin</code> and
+              <code>/data/metadata-*.json</code> shards). Like any hosted site, Cloudflare
+              processes standard HTTP request metadata (such as IP address and user-agent) at
+              the edge to deliver responses.
+            </li>
+            <li>
+              <strong>Public Museum Image CDNs &amp; <code>/api/img</code>:</strong> Matched
+              artworks load from official museum CDNs:
+              <code>images.metmuseum.org</code>, <code>www.artic.edu</code>,
+              <code>openaccess-cdn.clevelandart.org</code>, and <code>api.nga.gov</code>.
+              Because Art Institute images require a museum-origin <code>Referer</code> and
+              Canvas exports require CORS headers, requests to <code>/api/img?url=...</code>
+              strictly validate against those four museum hosts—never user photos.
+            </li>
+            <li>
+              <strong>AI Weights &amp; WASM Runtime:</strong> The first time you run a photo or
+              mood search, your browser fetches ONNX weights and WebAssembly binaries from
+              <code>huggingface.co</code> / <code>hf.co</code> and <code>cdn.jsdelivr.net</code>.
+            </li>
+            <li>
+              <strong>Typography:</strong> Display and metadata fonts (Instrument Serif and IBM
+              Plex Mono) are loaded from <code>fonts.googleapis.com</code> and
+              <code>fonts.gstatic.com</code>.
+            </li>
+          </ul>
+        </section>
+
+        <section class="doc-section" aria-labelledby="sec-sharing">
+          <p class="section-kicker">04 · Links &amp; Open Access</p>
+          <h2 class="section-title" id="sec-sharing">Shared Links &amp; Public-Domain Works</h2>
+          <p>
+            Copy Link and Share Collection encode only public museum catalogue IDs
+            (<code>?work=</code> or <code>?collection=</code>) or text mood strings
+            (<code>?vibe=</code>) into the URL you choose to share—never uploaded photographs.
+            Every artwork indexed in Placard is open-access / CC0 public-domain material from
+            The Metropolitan Museum of Art, Art Institute of Chicago, Cleveland Museum of Art,
+            and National Gallery of Art.
+          </p>
+        </section>
+
+        <footer class="subpage-footer">
+          <span>PLACARD · 100% CLIENT-SIDE VISUAL ART TWIN</span>
+          <a href="/" class="inline-link">Return to Placard &rarr;</a>
+        </footer>
+      </article>
+    </main>
+  </div>
+</body>
+</html>

@@ -176,6 +176,11 @@ const galleryBtn = byId<HTMLButtonElement>("galleryBtn");
 const galleryCount = byId<HTMLElement>("galleryCount");
 const aboutBtn = byId<HTMLButtonElement>("aboutBtn");
 const aboutModal = byId<HTMLElement>("aboutModal");
+const aboutModalTitle = byId<HTMLElement>("aboutModalTitle");
+const aboutTabBtn = byId<HTMLButtonElement>("aboutTabBtn");
+const privacyTabBtn = byId<HTMLButtonElement>("privacyTabBtn");
+const aboutTabPanel = byId<HTMLElement>("aboutTabPanel");
+const privacyTabPanel = byId<HTMLElement>("privacyTabPanel");
 const closeModalBtn = byId<HTMLButtonElement>("closeModalBtn");
 const offlineStatusText = byId<HTMLElement>("offlineStatusText");
 const museumToggleList = byId<HTMLElement>("museumToggleList");
@@ -1955,7 +1960,35 @@ shareLinkBtn.addEventListener("click", () => {
 newPhotoBtn.addEventListener("click", () => resetToLanding("push"));
 logoBtn.addEventListener("click", () => resetToLanding("push"));
 
-aboutBtn.addEventListener("click", () => openDialog(aboutModal, closeModalBtn, aboutBtn));
+function switchAboutTab(tab: "about" | "privacy", moveFocus = false): void {
+  const isAbout = tab === "about";
+  aboutTabBtn.classList.toggle("active", isAbout);
+  aboutTabBtn.setAttribute("aria-selected", String(isAbout));
+  privacyTabBtn.classList.toggle("active", !isAbout);
+  privacyTabBtn.setAttribute("aria-selected", String(!isAbout));
+  aboutTabPanel.hidden = !isAbout;
+  privacyTabPanel.hidden = isAbout;
+  aboutModalTitle.textContent = isAbout ? "About Placard" : "Privacy";
+  if (moveFocus) {
+    (isAbout ? aboutTabBtn : privacyTabBtn).focus();
+  }
+}
+
+aboutTabBtn.addEventListener("click", () => switchAboutTab("about"));
+privacyTabBtn.addEventListener("click", () => switchAboutTab("privacy"));
+[aboutTabBtn, privacyTabBtn].forEach((tabBtn) => {
+  tabBtn.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      switchAboutTab(tabBtn === aboutTabBtn ? "privacy" : "about", true);
+    }
+  });
+});
+
+aboutBtn.addEventListener("click", () => {
+  switchAboutTab("about");
+  openDialog(aboutModal, closeModalBtn, aboutBtn);
+});
 closeModalBtn.addEventListener("click", () => closeDialog(aboutModal));
 aboutModal.addEventListener("click", (e) => {
   if (e.target === aboutModal) closeDialog(aboutModal);
