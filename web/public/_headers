@@ -9,7 +9,7 @@
   Content-Type: application/manifest+json; charset=utf-8
   Cache-Control: public, max-age=86400
 
-/data/embeddings.bin
+/data/*.bin
   Content-Type: application/octet-stream
   Cache-Control: public, max-age=604800
 
