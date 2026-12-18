@@ -1,26 +1,26 @@
-# Placard — Static Cloudflare Pages Architecture & Pipeline
+# Placard: Static Cloudflare Workers Architecture & Pipeline
 
-One-line flow: Curate ~10,000 CC0 Met works -> verify Met `primaryImageSmall` CDN images & extract 5-hex palettes -> mean-center & quantize 512d CLIP vectors to `int8` -> serve static bundle on Cloudflare Pages with in-browser search + single export CORS proxy.
+One-line flow: Curate CC0 works from four museums (The Met, Art Institute of Chicago, Cleveland Museum of Art, National Gallery of Art; 14,751 published) -> verify museum CDN images & extract 5-hex palettes -> mean-center against one shared mean & quantize 512d CLIP vectors to per-row `int4` (3.8 MB, one shard per museum) -> serve the static bundle from a Cloudflare Worker with static assets, with in-browser search + one `/api/img` image proxy.
 
 ## Offline Pipeline (`stages/` & `scripts/`)
 
 | Stage | Job | Contract |
 |---|---|---|
-| `01_curate` | Filter Met CC0 CSV to ~10,000 balanced works | [stages/01_curate/CONTEXT.md](stages/01_curate/CONTEXT.md) |
-| `02_acquire` | Verify Met `primaryImageSmall` images + extract `aspectRatio` & 5-hex palettes | [stages/02_acquire/CONTEXT.md](stages/02_acquire/CONTEXT.md) |
-| `03_embed` | Mean-center 512d CLIP embeddings, quantize `int8`, emit static bundle | [stages/03_embed/CONTEXT.md](stages/03_embed/CONTEXT.md) |
+| `01_curate` | Build balanced CC0 candidate lists per museum (Met CSV, AIC, CMA and NGA open data) | [stages/01_curate/CONTEXT.md](stages/01_curate/CONTEXT.md) |
+| `02_acquire` | Verify each museum's images + extract `aspectRatio` & 5-hex palettes | [stages/02_acquire/CONTEXT.md](stages/02_acquire/CONTEXT.md) |
+| `03_embed` | Mean-center 512d CLIP embeddings, quantize per-row `int4`, emit per-museum shards | [stages/03_embed/CONTEXT.md](stages/03_embed/CONTEXT.md) |
 
 ## Runtime Surfaces (`web/` & `functions/`)
 
 | Surface | Job | Contract |
 |---|---|---|
-| `web/` | Vite + TS gallery SPA, `Int8Array` cosine scan, CIELAB & vibe boost, Canvas export | [web/CONTEXT.md](web/CONTEXT.md) |
-| `functions/` | Minimal Pages Function `api/img.ts` (museum image proxy for Art Institute display and exports) | [functions/CONTEXT.md](functions/CONTEXT.md) |
-| `scripts/` | Python ingestion CLI (`ingest_met.py`) driving stages 01–03 | [scripts/CONTEXT.md](scripts/CONTEXT.md) |
+| `web/` | Vite + TS gallery SPA, `int4` LUT cosine scan, CIELAB & vibe boost, Canvas export | [web/CONTEXT.md](web/CONTEXT.md) |
+| `functions/` | Worker entry `worker.ts` + `api/img.ts` image proxy (exports, and Art Institute images over plain HTTP) | [functions/CONTEXT.md](functions/CONTEXT.md) |
+| `scripts/` | Python CLIs: `ingest_met.py` (Met + shared math), `ingest_museums.py` (AIC, CMA, NGA + sharding) driving stages 01–03; `eval_retrieval.py` match-quality check | [scripts/CONTEXT.md](scripts/CONTEXT.md) |
 
 ## Shared Factory (`_shared/`)
 
 - Design system & prototype: [_shared/design-system.md](_shared/design-system.md)
-- Met collection & static data schema: [_shared/collection-schema.md](_shared/collection-schema.md)
-- Model, mean-centering, `int8` & rerank contracts: [_shared/model-contract.md](_shared/model-contract.md)
-- Client inference, privacy & Pages routing rules: [_shared/client-architecture.md](_shared/client-architecture.md)
+- Collection & static data schema: [_shared/collection-schema.md](_shared/collection-schema.md)
+- Model, mean-centering, `int4` & rerank contracts: [_shared/model-contract.md](_shared/model-contract.md)
+- Client inference, privacy & routing rules: [_shared/client-architecture.md](_shared/client-architecture.md)
