@@ -155,6 +155,19 @@ py -I scripts/eval_retrieval.py --self-check     # index only, no model or downl
 
 The [Match quality](.github/workflows/match-quality.yml) workflow runs it on CPU when the script or the index changes, and puts the report in the run summary.
 
+First run (December 2026, GitHub Actions, CPU, 50 works per museum, seed 7):
+
+| Query | Recall@1 | Recall@5 | Recall@10 | MRR |
+|---|---:|---:|---:|---:|
+| Clean museum image | 100% | 100% | 100% | 1.000 |
+| Phone-style photo, CLIP only | 98.0% | 99.3% | 99.3% | 0.987 |
+| Phone-style photo, with reranker | 98.0% | 99.3% | 99.3% | 0.987 |
+
+- 150 works scored: 50 each from the Met, Cleveland and the National Gallery. The Art Institute's image server refused the runner, so its 50 were skipped.
+- int4 quantization costs nothing here: every clean image finds itself first.
+- The reranker neither helps nor hurts on this test. It is there for photos of things that are not artworks, which this test cannot score.
+- The match % does not separate right from wrong at the top: the right work shows a median 98%, and in the 3 misses the wrong work on top showed 97%. Treat the number as a ranking aid, not a confidence.
+
 ---
 
 ## Runtime & Privacy
