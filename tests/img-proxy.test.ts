@@ -1,5 +1,7 @@
+import type { ExecutionContext, Fetcher } from "@cloudflare/workers-types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { onRequest, validateMetImageUrl, validateMuseumImageUrl } from "../functions/api/img";
+import worker, { type WorkerEnv } from "../functions/worker";
 
 function createMockCache() {
   const store = new Map<string, Response>();
@@ -245,5 +247,93 @@ describe("Pages Function /api/img", () => {
     const optRes = await onRequest(makeContext(optReq).ctx);
     expect(optRes.status).toBe(204);
     expect(optRes.headers.get("Access-Control-Allow-Origin")).toBe("*");
+  });
+});
+
+function makeExecutionContext() {
+  const waitUntilPromises: Promise<unknown>[] = [];
+  const ctx = {
+    waitUntil: (p: Promise<unknown>) => {
+      waitUntilPromises.push(p);
+    },
+    passThroughOnException: () => undefined,
+  } as unknown as ExecutionContext;
+  return { ctx, flush: () => Promise.all(waitUntilPromises) };
+}
+
+describe("Worker entry point", () => {
+  const originalFetch = globalThis.fetch;
+  const originalCaches = (globalThis as { caches?: unknown }).caches;
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    (globalThis as { caches?: unknown }).caches = originalCaches;
+  });
+
+  it("routes /api/img requests to the image proxy and registers cache put via waitUntil", async () => {
+    const mockCache = createMockCache();
+    (globalThis as { caches?: unknown }).caches = { default: mockCache.cache };
+
+    const fetchMock = vi.fn(async () => {
+      return new Response(new Uint8Array([137, 80, 78, 71]), {
+        status: 200,
+        headers: { "Content-Type": "image/png" },
+      });
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const target = encodeURIComponent(
+      "https://images.metmuseum.org/CRDImages/ep/web-large/DT1567.jpg"
+    );
+    const req = new Request(`https://placard.ahmedashraaff.dev/api/img?url=${target}`, {
+      method: "GET",
+    });
+    const assetsFetch = vi.fn(async () => new Response("asset", { status: 200 }));
+    const env: WorkerEnv = { ASSETS: { fetch: assetsFetch } as unknown as Fetcher };
+    const { ctx, flush } = makeExecutionContext();
+
+    const res = await worker.fetch!(req as unknown as Parameters<NonNullable<typeof worker.fetch>>[0], env, ctx);
+    await flush();
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(res.headers.get("Cache-Control")).toBe("public, max-age=31536000, immutable");
+    expect(res.headers.get("X-Placard-Cache")).toBe("MISS");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(mockCache.put).toHaveBeenCalledTimes(1);
+    expect(assetsFetch).not.toHaveBeenCalled();
+  });
+
+  it("delegates non-/api/img paths to env.ASSETS.fetch", async () => {
+    const req = new Request("https://placard.ahmedashraaff.dev/data/manifest.json", {
+      method: "GET",
+    });
+    const assetsFetch = vi.fn(async () => new Response("{}", { status: 200 }));
+    const env: WorkerEnv = { ASSETS: { fetch: assetsFetch } as unknown as Fetcher };
+    const { ctx } = makeExecutionContext();
+
+    const res = await worker.fetch!(req as unknown as Parameters<NonNullable<typeof worker.fetch>>[0], env, ctx);
+
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("{}");
+    expect(assetsFetch).toHaveBeenCalledTimes(1);
+    expect(assetsFetch).toHaveBeenCalledWith(req);
+  });
+
+  it("returns 404 for non-/api/img paths when env.ASSETS is absent", async () => {
+    const req = new Request("https://placard.ahmedashraaff.dev/missing", { method: "GET" });
+    const { ctx } = makeExecutionContext();
+
+    const res = await worker.fetch!(
+      req as unknown as Parameters<NonNullable<typeof worker.fetch>>[0],
+      {},
+      ctx
+    );
+
+    expect(res.status).toBe(404);
   });
 });

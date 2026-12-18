@@ -125,8 +125,10 @@ async function fetchValidatedUpstream(
   return { error: jsonError("Too many upstream redirects", 502) };
 }
 
-export const onRequest: PagesFunction = async (context) => {
-  const { request } = context;
+export async function handleImageProxy(
+  request: Pick<Request, "method" | "url">,
+  waitUntil?: (promise: Promise<unknown>) => void
+): Promise<Response> {
   const method = request.method.toUpperCase();
 
   if (method === "OPTIONS") {
@@ -189,8 +191,11 @@ export const onRequest: PagesFunction = async (context) => {
   });
 
   if (cache && method === "GET") {
-    context.waitUntil(cache.put(cacheKey, proxyResponse.clone()));
+    waitUntil?.(cache.put(cacheKey, proxyResponse.clone()));
   }
 
   return proxyResponse;
-};
+}
+
+export const onRequest: PagesFunction = async (context) =>
+  handleImageProxy(context.request, (promise) => context.waitUntil(promise));

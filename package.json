@@ -4,9 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:pages": "vite build && wrangler pages dev ./dist",
+    "dev:worker": "vite build && wrangler dev --port 8788",
     "build": "vite build",
-    "deploy": "vite build && wrangler pages deploy ./dist",
+    "deploy": "vite build && wrangler deploy",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.web.json --noEmit",
     "test": "vitest run",
     "check:links": "py -I _tools/links.py",

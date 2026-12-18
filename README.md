@@ -163,7 +163,7 @@ sequenceDiagram
 | Offline ML | Python, PyTorch, Transformers, NumPy, Pillow, httpx |
 | Browser ML | Transformers.js 4 (ONNX Runtime Web: WebGPU / WASM) |
 | Frontend | Vite 8, TypeScript, Web Workers, Canvas, IndexedDB, Service Worker |
-| Hosting | Cloudflare Pages + one Pages Function |
+| Hosting | Cloudflare Workers with Static Assets + `/api/img` CORS proxy |
 | Tests | Vitest (vector math & scan, CLIP preprocessing, rerankers, calibration, metadata codec, proxy security) |
 
 ## Project Structure
@@ -173,7 +173,7 @@ _shared/      Contracts: model & search math, data schema, client architecture, 
 stages/       Offline pipeline: 01_curate → 02_acquire → 03_embed (each has a pass/fail check)
 scripts/      ingest_met.py (Met + shared math) and ingest_museums.py (AIC, CMA, NGA + sharding)
 web/          Vite SPA: src/workers/clip.worker.ts, src/lib/*, public/data/* (the static index)
-functions/    api/img.ts, the allowlisted museum image proxy
+functions/    worker.ts (Worker entry point) and api/img.ts (allowlisted museum image proxy)
 tests/        Vitest suites
 _tools/       Workspace link checker and dist verifier
 ```
@@ -183,7 +183,7 @@ _tools/       Workspace link checker and dist verifier
 ```bash
 npm install
 npm run dev          # Vite dev server
-npm run dev:pages    # build + run with the Pages Function locally (wrangler)
+npm run dev:worker   # build + run Worker and static assets locally (wrangler)
 npm run check        # typecheck, tests, link check, build, dist verification
 ```
 
@@ -205,10 +205,10 @@ The pipeline works in stages, and each writes `stages/<stage>/output/check.md`. 
 
 ```bash
 npx wrangler login
-npm run deploy       # vite build && wrangler pages deploy ./dist
+npm run deploy       # vite build && wrangler deploy
 ```
 
-You can also connect the repo in the Cloudflare dashboard: build command `npm run build`, output directory `dist`, and `NODE_VERSION=22`. Attach a custom domain under **Pages → Custom domains**.
+For Git-connected **Cloudflare Workers Builds**, set Build command to `npm run build`, Deploy command to `npx wrangler deploy`, and Root directory to `/`. Attach a custom domain under the Worker's **Settings → Domains & Routes → Add → Custom domain**.
 
 ## Credits
 
