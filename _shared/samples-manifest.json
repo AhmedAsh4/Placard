@@ -1,0 +1,34 @@
+{
+  "samples": [
+    {
+      "id": "tabby-cat",
+      "label": "Tabby Cat",
+      "image": "/samples/tabby-cat.jpg",
+      "vibePrompt": "sleeping ginger tabby cat on warm terracotta cushion afternoon light"
+    },
+    {
+      "id": "rainy-window",
+      "label": "Rainy Window",
+      "image": "/samples/rainy-window.jpg",
+      "vibePrompt": "moody twilight raindrop glass window wet slate street warm amber lamp"
+    },
+    {
+      "id": "morning-espresso",
+      "label": "Morning Espresso",
+      "image": "/samples/morning-espresso.jpg",
+      "vibePrompt": "ceramic stoneware espresso cup earthenware pitcher fig oak table chiaroscuro"
+    },
+    {
+      "id": "portrait-study",
+      "label": "Portrait Study",
+      "image": "/samples/portrait-study.jpg",
+      "vibePrompt": "quiet chiaroscuro portrait dark wool coat north window charcoal wall"
+    }
+  ],
+  "vibePresets": [
+    "moody rainy night",
+    "warm amber still life",
+    "quiet marble portrait",
+    "ceremonial etched steel"
+  ]
+}

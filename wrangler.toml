@@ -1,0 +1,5 @@
+# Placard — 100% static Cloudflare Pages + single /api/img CORS proxy
+# Zero Vectorize, R2, or Workers AI quota used.
+name = "placard"
+pages_build_output_dir = "./dist"
+compatibility_date = "2025-10-01"

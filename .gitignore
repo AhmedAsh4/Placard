@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+stages/*/output/*
+!stages/*/output/.gitkeep
+scripts/__pycache__/
+scripts/.venv/
+scripts/data/
+.DS_Store

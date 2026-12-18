@@ -1,0 +1,26 @@
+{
+  "name": "placard",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:pages": "vite build && wrangler pages dev ./dist",
+    "build": "vite build",
+    "deploy": "vite build && wrangler pages deploy ./dist",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.web.json --noEmit",
+    "test": "vitest run",
+    "check:links": "py -I _tools/links.py",
+    "check:dist": "py -I _tools/verify_dist.py",
+    "check": "npm run typecheck && npm test && npm run check:links && npm run build && npm run check:dist"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.2"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20261217.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.82.0"
+  }
+}
