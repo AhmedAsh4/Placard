@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { getDataVersion, versionedAssetUrl } from "../web/src/lib/data-url";
+import {
+  buildArtworkImageSrc,
+  getDataVersion,
+  versionedAssetUrl,
+} from "../web/src/lib/data-url";
 
 describe("versionedAssetUrl", () => {
   it("falls back cleanly outside Vite defines", () => {
@@ -35,5 +39,30 @@ describe("versionedAssetUrl", () => {
       "http://example.com/a.jpg"
     );
     expect(versionedAssetUrl("", "abc123")).toBe("");
+  });
+});
+
+describe("buildArtworkImageSrc", () => {
+  it("uses the image proxy for Art Institute artwork", () => {
+    const imageUrl =
+      "https://www.artic.edu/iiif/2/example/full/600,/0/default.jpg?foo=bar";
+    expect(buildArtworkImageSrc(imageUrl)).toBe(`/api/img?url=${encodeURIComponent(imageUrl)}`);
+  });
+
+  it("keeps other museum, local, and invalid image URLs unchanged", () => {
+    expect(buildArtworkImageSrc("https://images.metmuseum.org/work.jpg")).toBe(
+      "https://images.metmuseum.org/work.jpg"
+    );
+    expect(buildArtworkImageSrc("/samples/tabby-cat.jpg")).toBe("/samples/tabby-cat.jpg");
+    expect(buildArtworkImageSrc("not a URL")).toBe("not a URL");
+  });
+
+  it("does not proxy lookalike or non-HTTPS hosts", () => {
+    expect(buildArtworkImageSrc("https://www.artic.edu.example.com/image.jpg")).toBe(
+      "https://www.artic.edu.example.com/image.jpg"
+    );
+    expect(buildArtworkImageSrc("http://www.artic.edu/image.jpg")).toBe(
+      "http://www.artic.edu/image.jpg"
+    );
   });
 });

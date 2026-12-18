@@ -27,3 +27,21 @@ export function versionedAssetUrl(path: string, version: string = getDataVersion
   const sep = path.includes("?") ? "&" : "?";
   return `${path}${sep}v=${encodeURIComponent(version)}`;
 }
+
+export function buildArtworkImageSrc(rawUrl: string): string {
+  try {
+    const url = new URL(rawUrl);
+    if (
+      url.protocol === "https:" &&
+      url.hostname.toLowerCase() === "www.artic.edu" &&
+      url.port === "" &&
+      url.username === "" &&
+      url.password === ""
+    ) {
+      return `/api/img?url=${encodeURIComponent(rawUrl)}`;
+    }
+  } catch {
+    return rawUrl;
+  }
+  return rawUrl;
+}

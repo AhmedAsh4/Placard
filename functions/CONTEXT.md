@@ -1,6 +1,6 @@
 # functions - Cloudflare Pages Functions
 
-One job: serve `GET /api/img?url=...` as a strict CORS proxy for open-access museum image CDNs (`images.metmuseum.org`, `www.artic.edu`, `openaccess-cdn.clevelandart.org`, `api.nga.gov`) during PNG placard & contact sheet export only.
+One job: serve `GET /api/img?url=...` as a strict proxy for open-access museum image CDNs (`images.metmuseum.org`, `www.artic.edu`, `openaccess-cdn.clevelandart.org`, `api.nga.gov`). Art Institute images use it in the UI because their CDN requires a museum-origin Referer; PNG placard and contact sheet exports use it for all museum images.
 
 ## Inputs
 - Reference (every run): `../_shared/client-architecture.md`

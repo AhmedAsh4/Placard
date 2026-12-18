@@ -15,7 +15,7 @@ One-line flow: Curate ~10,000 CC0 Met works -> verify Met `primaryImageSmall` CD
 | Surface | Job | Contract |
 |---|---|---|
 | `web/` | Vite + TS gallery SPA, `Int8Array` cosine scan, CIELAB & vibe boost, Canvas export | [web/CONTEXT.md](web/CONTEXT.md) |
-| `functions/` | Minimal Pages Function `api/img.ts` (Met CDN CORS proxy for `Download Placard` only) | [functions/CONTEXT.md](functions/CONTEXT.md) |
+| `functions/` | Minimal Pages Function `api/img.ts` (museum image proxy for Art Institute display and exports) | [functions/CONTEXT.md](functions/CONTEXT.md) |
 | `scripts/` | Python ingestion CLI (`ingest_met.py`) driving stages 01–03 | [scripts/CONTEXT.md](scripts/CONTEXT.md) |
 
 ## Shared Factory (`_shared/`)

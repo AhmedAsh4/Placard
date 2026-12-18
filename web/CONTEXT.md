@@ -14,7 +14,7 @@ Do NOT load: `stages/` working outputs or `scripts/`.
 ## Process
 1. Keep UI colors, typography, zero-clutter layout, and flows faithful to `_shared/design-system.md`.
 2. Keep all CLIP inference, mean-centering, `Int8Array` scan, department filtering, and Walk the Gallery inside `src/workers/clip.worker.ts` and `src/lib/`.
-3. Call `/api/img?url=...` only inside `src/lib/placard-export.ts` when exporting the 4:5 PNG.
+3. Use `/api/img?url=...` for Art Institute images in the UI (their CDN requires a museum-origin Referer), and for museum images during PNG/contact-sheet export.
 
 ## Outputs
 - Built static bundle in `../dist/` via `npm run build`

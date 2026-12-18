@@ -11,7 +11,7 @@ import {
 } from "./lib/collection-codec";
 import { isFullCrop, type NormalizedCropRect } from "./lib/crop-math";
 import { createCropModalController } from "./lib/crop-modal";
-import { versionedAssetUrl } from "./lib/data-url";
+import { buildArtworkImageSrc, versionedAssetUrl } from "./lib/data-url";
 import {
   clearSavedArtworks,
   listSavedArtworks,
@@ -395,7 +395,7 @@ function closeDialog(backdrop: HTMLElement): void {
 function openArtworkLightbox(trigger: HTMLElement): void {
   const art = state.activeMatch;
   if (!art || matchedArtImg.classList.contains("is-error")) return;
-  lightboxImg.src = art.image;
+  lightboxImg.src = buildArtworkImageSrc(art.image);
   lightboxImg.alt = `${art.title} by ${art.artist}`;
   const dateSuffix = art.date && art.date !== "Undated" ? `, ${art.date}` : "";
   lightboxCaption.textContent = `${art.title} — ${art.artist}${dateSuffix}`;
@@ -585,7 +585,7 @@ function renderGalleryModalContent(): void {
     thumbWrap.className = "gallery-thumb-wrap";
     const img = document.createElement("img");
     img.className = "gallery-thumb";
-    img.src = art.image;
+    img.src = buildArtworkImageSrc(art.image);
     img.alt = art.title;
     img.loading = "lazy";
     img.decoding = "async";
@@ -762,7 +762,7 @@ function renderQueryFrame(): void {
       const cell = document.createElement("div");
       cell.className = "collection-mosaic-cell";
       const img = document.createElement("img");
-      img.src = item.image;
+      img.src = buildArtworkImageSrc(item.image);
       img.alt = item.title;
       cell.appendChild(img);
       mosaic.appendChild(cell);
@@ -770,7 +770,7 @@ function renderQueryFrame(): void {
     queryFrameContent.appendChild(mosaic);
   } else if (state.queryImage) {
     const img = document.createElement("img");
-    img.src = state.queryImage;
+    img.src = buildArtworkImageSrc(state.queryImage);
     img.alt = state.queryAlt;
     queryFrameContent.appendChild(img);
   }
@@ -798,9 +798,10 @@ function renderActiveMatch(): void {
 
   matchedArtFallback.hidden = true;
   matchedArtImg.classList.remove("is-error");
-  if (matchedArtImg.getAttribute("src") !== art.image) {
+  const imageSrc = buildArtworkImageSrc(art.image);
+  if (matchedArtImg.getAttribute("src") !== imageSrc) {
     matchedArtImg.classList.add("is-loading");
-    matchedArtImg.src = art.image;
+    matchedArtImg.src = imageSrc;
   } else if (matchedArtImg.complete && matchedArtImg.naturalWidth > 0) {
     matchedArtImg.classList.remove("is-loading");
   }
@@ -904,7 +905,7 @@ function renderFilmstrip(matches: RankedArtwork[], scrollActive = false): void {
       img.classList.remove("is-loading");
       img.classList.add("is-error");
     });
-    img.src = art.image;
+    img.src = buildArtworkImageSrc(art.image);
     if (img.complete && img.naturalWidth > 0) {
       img.classList.remove("is-loading");
     }
@@ -941,7 +942,7 @@ function preloadMatchImages(matches: RankedArtwork[]): void {
   matches.slice(0, 8).forEach((art) => {
     const img = new Image();
     img.decoding = "async";
-    img.src = art.image;
+    img.src = buildArtworkImageSrc(art.image);
   });
 }
 
