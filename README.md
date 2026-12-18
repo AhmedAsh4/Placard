@@ -254,6 +254,10 @@ npm run deploy       # vite build && wrangler deploy
 
 For Git-connected **Cloudflare Workers Builds**, set Build command to `npm run build`, Deploy command to `npx wrangler deploy`, and Root directory to `/`. Attach a custom domain under the Worker's **Settings → Domains & Routes → Add → Custom domain**.
 
+## License
+
+The code is MIT licensed, see [LICENSE](LICENSE). Artwork images and metadata stay under each museum's open access terms (CC0).
+
 ## Credits
 
 Artwork images and metadata are open access (CC0) from [The Metropolitan Museum of Art](https://www.metmuseum.org/about-the-met/policies-and-documents/open-access), the [Art Institute of Chicago](https://www.artic.edu/open-access/open-access-images), the [Cleveland Museum of Art](https://www.clevelandart.org/open-access), and the [National Gallery of Art](https://www.nga.gov/open-access-images.html). Placard is not affiliated with these institutions. CLIP is by OpenAI. The browser port is by [Xenova](https://huggingface.co/Xenova) and the Transformers.js team.
