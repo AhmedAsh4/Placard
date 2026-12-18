@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   buildArtworkImageSrc,
+  buildExportImageSrc,
   getDataVersion,
+  isArtInstituteImageUrl,
   versionedAssetUrl,
 } from "../web/src/lib/data-url";
 
@@ -43,10 +45,15 @@ describe("versionedAssetUrl", () => {
 });
 
 describe("buildArtworkImageSrc", () => {
-  it("uses the image proxy for Art Institute artwork", () => {
+  it("loads Art Institute artwork directly over HTTPS and via proxy on HTTP dev", () => {
     const imageUrl =
       "https://www.artic.edu/iiif/2/example/full/600,/0/default.jpg?foo=bar";
-    expect(buildArtworkImageSrc(imageUrl)).toBe(`/api/img?url=${encodeURIComponent(imageUrl)}`);
+    expect(isArtInstituteImageUrl(imageUrl)).toBe(true);
+    expect(buildArtworkImageSrc(imageUrl)).toBe(imageUrl);
+    expect(buildArtworkImageSrc(imageUrl, "https:")).toBe(imageUrl);
+    expect(buildArtworkImageSrc(imageUrl, "http:")).toBe(
+      `/api/img?url=${encodeURIComponent(imageUrl)}`
+    );
   });
 
   it("keeps other museum, local, and invalid image URLs unchanged", () => {
@@ -57,12 +64,44 @@ describe("buildArtworkImageSrc", () => {
     expect(buildArtworkImageSrc("not a URL")).toBe("not a URL");
   });
 
-  it("does not proxy lookalike or non-HTTPS hosts", () => {
-    expect(buildArtworkImageSrc("https://www.artic.edu.example.com/image.jpg")).toBe(
+  it("does not treat lookalike or non-HTTPS hosts as Art Institute URLs", () => {
+    expect(isArtInstituteImageUrl("https://www.artic.edu.example.com/image.jpg")).toBe(false);
+    expect(isArtInstituteImageUrl("http://www.artic.edu/image.jpg")).toBe(false);
+    expect(buildArtworkImageSrc("https://www.artic.edu.example.com/image.jpg", "http:")).toBe(
       "https://www.artic.edu.example.com/image.jpg"
     );
-    expect(buildArtworkImageSrc("http://www.artic.edu/image.jpg")).toBe(
+    expect(buildArtworkImageSrc("http://www.artic.edu/image.jpg", "http:")).toBe(
       "http://www.artic.edu/image.jpg"
+    );
+  });
+});
+
+describe("buildExportImageSrc", () => {
+  it("uses direct HTTPS for Art Institute exports on HTTPS and proxy on HTTP dev", () => {
+    const aicUrl = "https://www.artic.edu/iiif/2/example/full/600,/0/default.jpg";
+    expect(buildExportImageSrc(aicUrl, "https:")).toBe(aicUrl);
+    expect(buildExportImageSrc(aicUrl, "http:")).toBe(
+      `/api/img?url=${encodeURIComponent(aicUrl)}`
+    );
+  });
+
+  it("routes Met, CMA, and NGA museum URLs through /api/img on both HTTPS and HTTP", () => {
+    for (const url of [
+      "https://images.metmuseum.org/CRDImages/ep/web-large/DT1567.jpg",
+      "https://openaccess-cdn.clevelandart.org/1915.534/1915.534_web.jpg",
+      "https://api.nga.gov/iiif/00007f61/full/!600,600/0/default.jpg",
+    ]) {
+      const proxied = `/api/img?url=${encodeURIComponent(url)}`;
+      expect(buildExportImageSrc(url, "https:")).toBe(proxied);
+      expect(buildExportImageSrc(url, "http:")).toBe(proxied);
+    }
+  });
+
+  it("leaves local, data, and blob URLs unchanged", () => {
+    expect(buildExportImageSrc("/samples/tabby-cat.jpg", "https:")).toBe("/samples/tabby-cat.jpg");
+    expect(buildExportImageSrc("data:image/png;base64,AA", "https:")).toBe("data:image/png;base64,AA");
+    expect(buildExportImageSrc("blob:https://example.com/123", "https:")).toBe(
+      "blob:https://example.com/123"
     );
   });
 });

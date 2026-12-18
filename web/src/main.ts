@@ -225,7 +225,10 @@ const modeUploadBtn = byId<HTMLButtonElement>("modeUploadBtn");
 const modeVibeBtn = byId<HTMLButtonElement>("modeVibeBtn");
 const sampleGrid = byId<HTMLElement>("sampleGrid");
 const scanStatusLabel = byId<HTMLElement>("scanStatusLabel");
+const scanPercentLabel = byId<HTMLElement>("scanPercentLabel");
+const scanProgressBar = byId<HTMLElement>("scanProgressBar");
 const scanBarFill = byId<HTMLElement>("scanBarFill");
+const scanDetailLabel = byId<HTMLElement>("scanDetailLabel");
 
 const walkTrailNav = byId<HTMLElement>("walkTrail");
 const queryFrameContent = byId<HTMLElement>("queryFrameContent");
@@ -274,6 +277,7 @@ let textPrewarmed = false;
 let activeDialog: HTMLElement | null = null;
 let lastDialogTrigger: HTMLElement | null = null;
 let windowDragDepth = 0;
+let maxScanPercent = 0;
 
 function showToast(msg: string): void {
   statusToast.textContent = msg;
@@ -286,17 +290,26 @@ function showToast(msg: string): void {
   }, 2400);
 }
 
-function setScanProgress(percent: number | null, label?: string): void {
-  if (label) {
+function setScanProgress(percent: number, label?: string, detail?: string): void {
+  const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+  const next = Math.max(maxScanPercent, clamped);
+  maxScanPercent = next;
+
+  if (label !== undefined) {
     scanStatusLabel.textContent = label;
   }
-  if (percent === null) {
-    scanBarFill.classList.add("indeterminate");
-    scanBarFill.style.width = "";
-  } else {
-    scanBarFill.classList.remove("indeterminate");
-    scanBarFill.style.width = `${Math.max(0, Math.min(100, percent))}%`;
+  if (detail !== undefined) {
+    scanDetailLabel.textContent = detail;
   }
+
+  scanBarFill.style.width = `${next}%`;
+  scanProgressBar.setAttribute("aria-valuenow", String(next));
+  scanPercentLabel.textContent = `${next}%`;
+}
+
+function resetScanProgress(percent: number, label: string, detail = ""): void {
+  maxScanPercent = 0;
+  setScanProgress(percent, label, detail);
 }
 
 function setView(name: keyof typeof views): void {
@@ -424,11 +437,11 @@ let nextRequestId = 1;
 clipWorker.addEventListener("message", (event: MessageEvent<WorkerResponse>) => {
   const msg = event.data;
   if (msg.type === "status") {
-    setScanProgress(null, msg.message);
+    setScanProgress(maxScanPercent, msg.message);
     return;
   }
   if (msg.type === "progress") {
-    setScanProgress(msg.percent, `${msg.label} · ${msg.percent}%`);
+    setScanProgress(msg.percent, msg.label, msg.detail ?? "");
     if (state.currentView === "reveal" && steerApplyBtn.disabled) {
       steerApplyBtn.textContent = `${msg.percent}%`;
     }
@@ -1142,10 +1155,15 @@ async function reapplyCropAndSearch(crop: NormalizedCropRect | null): Promise<vo
   const prevSteerWeight = state.steerWeight;
 
   try {
-    setScanProgress(null, crop ? "Focusing selection" : "Preparing full photograph");
+    resetScanProgress(
+      6,
+      crop ? "Focusing selection" : "Preparing full photograph",
+      "Sampling crop & palette"
+    );
     setView("scanning");
 
     const prepared = await preparePhotoRegion(source, crop);
+    setScanProgress(10, "Preparing CLIP search", "Sending image tensor to worker");
     if (prepared.previewUrl.startsWith("blob:") && prepared.previewUrl !== activeUploadObjectUrl) {
       activeCropPreviewUrl = prepared.previewUrl;
     } else {
@@ -1179,6 +1197,7 @@ async function reapplyCropAndSearch(crop: NormalizedCropRect | null): Promise<vo
     );
 
     if (resp.type === "results") {
+      setScanProgress(100, "Match ready", "");
       presentReveal(resp.results, { historyMode: "replace" });
       if (prevSteerText) {
         state.steerText = prevSteerText;
@@ -1225,10 +1244,11 @@ async function handleFileUpload(file: File): Promise<void> {
   }
 
   try {
-    setScanProgress(null, "Preparing photograph");
+    resetScanProgress(4, "Preparing photograph", "Sampling palette & pixels locally");
     setView("scanning");
 
     const prepared = await prepareUploadedPhoto(file);
+    setScanProgress(10, "Preparing CLIP search", "Sending image tensor to worker");
     revokeAllSessionBlobUrls();
     activeUploadObjectUrl = prepared.previewUrl;
 
@@ -1264,6 +1284,7 @@ async function handleFileUpload(file: File): Promise<void> {
     );
 
     if (resp.type === "results") {
+      setScanProgress(100, "Match ready", "");
       presentReveal(resp.results);
     }
   } catch (err) {
@@ -1316,7 +1337,7 @@ async function handleVibeSearch(
   }
 
   try {
-    setScanProgress(null, "Consulting the archives");
+    resetScanProgress(6, "Consulting the archives", `“${text}”`);
     setView("scanning");
     state.hasWorkerQuery = true;
     state.pendingQueryVectorB64 = null;
@@ -1331,6 +1352,7 @@ async function handleVibeSearch(
     });
 
     if (resp.type === "results") {
+      setScanProgress(100, "Match ready", "");
       presentReveal(resp.results, { historyMode });
     }
   } catch (err) {
@@ -1357,7 +1379,7 @@ async function handleWalkGallery(): Promise<void> {
   const previousSnapshot = captureWalkSnapshot(snapshotLabel);
 
   try {
-    setScanProgress(null, "Walking neighboring galleries");
+    resetScanProgress(8, "Walking neighboring galleries", current.title);
     setView("scanning");
 
     state.walkTrail.push(previousSnapshot);
@@ -1385,6 +1407,7 @@ async function handleWalkGallery(): Promise<void> {
     });
 
     if (resp.type === "results") {
+      setScanProgress(100, "Match ready", "");
       presentReveal(resp.results);
     }
   } catch (err) {
@@ -1405,7 +1428,11 @@ async function handleWalkCollection(works: ArtworkRecord[]): Promise<void> {
   const previousSnapshot = hadReveal ? captureWalkSnapshot(state.queryAlt) : null;
 
   try {
-    setScanProgress(null, "Finding works matching your collection");
+    resetScanProgress(
+      8,
+      "Finding works matching your collection",
+      `${works.length} saved ${works.length === 1 ? "work" : "works"}`
+    );
     setView("scanning");
 
     if (previousSnapshot) {
@@ -1438,6 +1465,7 @@ async function handleWalkCollection(works: ArtworkRecord[]): Promise<void> {
     });
 
     if (resp.type === "results") {
+      setScanProgress(100, "Match ready", "");
       presentReveal(resp.results);
     }
   } catch (err) {
@@ -1456,7 +1484,7 @@ async function handleLookupArtwork(
   historyMode: "push" | "replace" | "none" = "replace"
 ): Promise<void> {
   try {
-    setScanProgress(null, "Opening catalogue work");
+    resetScanProgress(8, "Opening catalogue work", `Catalogue No. ${stripMuseumPrefix(objectId)}`);
     setView("scanning");
 
     state.walkTrail = [];
@@ -1481,6 +1509,7 @@ async function handleLookupArtwork(
     });
 
     if (resp.type === "results" && resp.results.length > 0) {
+      setScanProgress(100, "Match ready", "");
       const source = resp.source ?? resp.results[0];
       state.queryImage = source.image;
       state.queryAlt = source.title;

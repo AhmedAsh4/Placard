@@ -119,12 +119,12 @@
             </li>
             <li>
               <strong>Public Museum Image CDNs &amp; <code>/api/img</code>:</strong> Matched
-              artworks load from official museum CDNs:
+              artworks from all four museums load directly from official open-access CDNs:
               <code>images.metmuseum.org</code>, <code>www.artic.edu</code>,
               <code>openaccess-cdn.clevelandart.org</code>, and <code>api.nga.gov</code>.
-              Because Art Institute images require a museum-origin <code>Referer</code> and
-              Canvas exports require CORS headers, requests to <code>/api/img?url=...</code>
-              strictly validate against those four museum hosts—never user photos.
+              For CORS-safe Canvas PNG exports (and local development), requests routed through
+              <code>/api/img?url=...</code> strictly validate against those four museum
+              hosts—never user photos.
             </li>
             <li>
               <strong>AI Weights &amp; WASM Runtime:</strong> The first time you run a photo or

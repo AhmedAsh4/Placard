@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta name="theme-color" content="#F6F4EF" />
   <title>Placard — Visual Art Twin</title>
   <meta name="description" content="Find your visual art twin: match a photo or a mood to 14,751 public-domain museum artworks with AI that runs entirely in your browser." />
@@ -105,10 +106,22 @@
            ==================================================================== -->
       <section id="scanningView" class="view-section" aria-live="polite">
         <div class="scanning-wrap">
-          <p class="scan-title" id="scanStatusLabel">Consulting the archives</p>
-          <div class="scan-bar-track" aria-hidden="true">
-            <div class="scan-bar-fill indeterminate" id="scanBarFill"></div>
+          <div class="scan-header">
+            <p class="scan-title" id="scanStatusLabel">Preparing photograph</p>
+            <span class="scan-percent" id="scanPercentLabel">0%</span>
           </div>
+          <div
+            class="scan-bar-track"
+            id="scanProgressBar"
+            role="progressbar"
+            aria-labelledby="scanStatusLabel"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+          >
+            <div class="scan-bar-fill" id="scanBarFill"></div>
+          </div>
+          <p class="scan-detail" id="scanDetailLabel">Initializing local search</p>
         </div>
       </section>
 

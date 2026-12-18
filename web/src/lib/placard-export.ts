@@ -4,6 +4,9 @@ import {
   museumSlugFromObjectId,
   stripMuseumPrefix,
 } from "./collection-codec";
+import { buildExportImageSrc, isArtInstituteImageUrl } from "./data-url";
+
+export { buildExportImageSrc };
 
 export interface PlacardExportOptions {
   artwork: RankedArtwork;
@@ -14,13 +17,6 @@ export interface PlacardExportOptions {
   steerLabel?: string;
 }
 
-export function buildExportImageSrc(rawUrl: string): string {
-  if (rawUrl.startsWith("data:") || rawUrl.startsWith("blob:") || rawUrl.startsWith("/")) {
-    return rawUrl;
-  }
-  return `/api/img?url=${encodeURIComponent(rawUrl)}`;
-}
-
 function loadImageWithCors(src: string | null): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     if (!src) {
@@ -28,6 +24,7 @@ function loadImageWithCors(src: string | null): Promise<HTMLImageElement | null>
       return;
     }
     const img = new Image();
+    img.referrerPolicy = "strict-origin-when-cross-origin";
     if (!src.startsWith("data:") && !src.startsWith("blob:")) {
       img.crossOrigin = "anonymous";
     }
@@ -35,6 +32,17 @@ function loadImageWithCors(src: string | null): Promise<HTMLImageElement | null>
     img.onerror = () => resolve(null);
     img.src = src;
   });
+}
+
+async function loadExportImage(rawUrl: string | null): Promise<HTMLImageElement | null> {
+  if (!rawUrl) return null;
+  const primarySrc = buildExportImageSrc(rawUrl);
+  const loaded = await loadImageWithCors(primarySrc);
+  if (loaded) return loaded;
+  if (isArtInstituteImageUrl(rawUrl) && primarySrc === rawUrl) {
+    return loadImageWithCors(`/api/img?url=${encodeURIComponent(rawUrl)}`);
+  }
+  return null;
 }
 
 function drawContainImage(
@@ -175,17 +183,15 @@ export async function exportPlacardPng(options: PlacardExportOptions): Promise<v
     throw new Error("Could not create Canvas 2D context for placard export");
   }
 
-  const querySrc = queryImage ? buildExportImageSrc(queryImage) : null;
-  const matchSrc = buildExportImageSrc(artwork.image);
-  const collectionSrcs =
+  const collectionUrls =
     queryType === "collection" && queryCollectionImages?.length
-      ? queryCollectionImages.slice(0, 4).map(buildExportImageSrc)
+      ? queryCollectionImages.slice(0, 4)
       : [];
 
   const [qImg, mImg, ...collectionImgs] = await Promise.all([
-    loadImageWithCors(querySrc),
-    loadImageWithCors(matchSrc),
-    ...collectionSrcs.map((src) => loadImageWithCors(src)),
+    loadExportImage(queryImage),
+    loadExportImage(artwork.image),
+    ...collectionUrls.map((url) => loadExportImage(url)),
   ]);
 
   // Museum plaster background
@@ -409,7 +415,7 @@ export async function exportContactSheetPng(
   }
 
   const loadedImgs = await Promise.all(
-    visible.map((art) => loadImageWithCors(buildExportImageSrc(art.image)))
+    visible.map((art) => loadExportImage(art.image))
   );
 
   // Warm museum plaster background & hairline frame

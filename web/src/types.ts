@@ -196,7 +196,7 @@ export type WorkerResponse =
     }
   | { id: number; type: "ack" }
   | { id: number; type: "status"; message: string }
-  | { id: number; type: "progress"; percent: number; label: string }
+  | { id: number; type: "progress"; percent: number; label: string; detail?: string }
   | {
       id: number;
       type: "results";

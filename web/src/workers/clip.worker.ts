@@ -10,6 +10,11 @@ import {
 import { museumSlugFromObjectId } from "../lib/collection-codec";
 import { versionedAssetUrl } from "../lib/data-url";
 import { decodeFloat32Base64, decodeMetadataPayload } from "../lib/metadata-codec";
+import {
+  computeSearchPercent,
+  formatBytes,
+  ModelDownloadTracker,
+} from "../lib/progress-tracker";
 import { rerankPhotoCandidates, rerankSteeredCandidates } from "../lib/rerank";
 import {
   calibrateMatchPercent,
@@ -78,8 +83,20 @@ let lastSteerWeight = 0;
 let defaultEnabledMuseums: MuseumSlug[] = [];
 let visionLoading = false;
 let textLoading = false;
+let visionReady = false;
+let textReady = false;
 let activeBackend = "pending";
 const vibeVectorCache = new Map<string, Float32Array>();
+const visionTracker = new ModelDownloadTracker();
+const textTracker = new ModelDownloadTracker();
+const shardProgressMap = new Map<MuseumSlug, { loaded: number; total: number; done: boolean }>();
+const shardProgressListeners = new Set<() => void>();
+
+function notifyShardProgress(): void {
+  for (const listener of shardProgressListeners) {
+    listener();
+  }
+}
 
 function postMsg(msg: WorkerResponse): void {
   self.postMessage(msg);
@@ -98,18 +115,42 @@ async function hasWebGpu(): Promise<boolean> {
   }
 }
 
-function makeProgressReporter(reqId: number | null, label: string) {
-  let lastPercent = -1;
-  return (info: ProgressInfo) => {
-    if (reqId === null) return;
-    if (info.status === "progress" && typeof info.progress === "number") {
-      const pct = Math.max(0, Math.min(100, Math.round(info.progress)));
-      if (pct !== lastPercent) {
-        lastPercent = pct;
-        postMsg({ id: reqId, type: "progress", percent: pct, label });
-      }
+async function readResponseBytes(
+  res: Response,
+  fallbackBytes: number,
+  onChunk: (loaded: number, total: number) => void
+): Promise<Uint8Array> {
+  const contentLength = Number(res.headers.get("content-length"));
+  const estimatedTotal =
+    Number.isFinite(contentLength) && contentLength > 0 ? contentLength : fallbackBytes;
+
+  if (!res.body) {
+    const buf = new Uint8Array(await res.arrayBuffer());
+    onChunk(buf.byteLength, Math.max(estimatedTotal, buf.byteLength));
+    return buf;
+  }
+
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let loaded = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value && value.byteLength > 0) {
+      chunks.push(value);
+      loaded += value.byteLength;
+      onChunk(loaded, Math.max(estimatedTotal, loaded));
     }
-  };
+  }
+
+  const merged = new Uint8Array(loaded);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  onChunk(loaded, Math.max(estimatedTotal, loaded));
+  return merged;
 }
 
 async function loadManifestFromStatic(): Promise<DataManifest | null> {
@@ -161,6 +202,19 @@ async function ensureManifest(): Promise<DataManifest> {
 }
 
 async function fetchAndDecodeShard(desc: MuseumShardDescriptor): Promise<LoadedShard> {
+  let metaLoaded = 0;
+  let metaTotal = desc.metadataBytes;
+  let binLoaded = 0;
+  let binTotal = desc.embeddingsBytes;
+
+  const updateShardBytes = () => {
+    const loaded = metaLoaded + binLoaded;
+    const total = Math.max(metaTotal + binTotal, loaded);
+    shardProgressMap.set(desc.slug, { loaded, total, done: false });
+    notifyShardProgress();
+  };
+  updateShardBytes();
+
   const [metaRes, binRes] = await Promise.all([
     fetch(versionedAssetUrl(`/data/${desc.metadataFile}`)),
     fetch(versionedAssetUrl(`/data/${desc.embeddingsFile}`)),
@@ -170,7 +224,28 @@ async function fetchAndDecodeShard(desc: MuseumShardDescriptor): Promise<LoadedS
     throw new Error(`Failed to load ${desc.name} shard files`);
   }
 
-  const [rawMeta, binBuffer] = await Promise.all([metaRes.json(), binRes.arrayBuffer()]);
+  const [metaBytes, binBytes] = await Promise.all([
+    readResponseBytes(metaRes, desc.metadataBytes, (loaded, total) => {
+      metaLoaded = loaded;
+      metaTotal = total;
+      updateShardBytes();
+    }),
+    readResponseBytes(binRes, desc.embeddingsBytes, (loaded, total) => {
+      binLoaded = loaded;
+      binTotal = total;
+      updateShardBytes();
+    }),
+  ]);
+
+  const rawMeta = JSON.parse(new TextDecoder().decode(metaBytes)) as unknown;
+  const binBuffer =
+    binBytes.byteOffset === 0 && binBytes.byteLength === binBytes.buffer.byteLength
+      ? (binBytes.buffer as ArrayBuffer)
+      : (binBytes.buffer.slice(
+          binBytes.byteOffset,
+          binBytes.byteOffset + binBytes.byteLength
+        ) as ArrayBuffer);
+
   const metadata = decodeMetadataPayload(rawMeta);
   if (metadata.length !== desc.count) {
     throw new Error(
@@ -217,6 +292,9 @@ async function fetchAndDecodeShard(desc: MuseumShardDescriptor): Promise<LoadedS
     idToLocalIndex,
   };
   loadedShards.set(desc.slug, shard);
+  const finalTotal = Math.max(metaTotal + binTotal, metaLoaded + binLoaded, 1);
+  shardProgressMap.set(desc.slug, { loaded: finalTotal, total: finalTotal, done: true });
+  notifyShardProgress();
   return shard;
 }
 
@@ -234,25 +312,18 @@ function ensureSingleShard(slug: MuseumSlug): Promise<LoadedShard> {
 
   const promise = fetchAndDecodeShard(desc).catch((err) => {
     shardPromises.delete(slug);
+    shardProgressMap.delete(slug);
+    notifyShardProgress();
     throw err;
   });
   shardPromises.set(slug, promise);
   return promise;
 }
 
-async function ensureShards(
-  slugs: readonly MuseumSlug[],
-  reqId: number | null
-): Promise<LoadedShard[]> {
+async function ensureShards(slugs: readonly MuseumSlug[]): Promise<LoadedShard[]> {
   const unique = Array.from(new Set(slugs)).filter((s) => shardDescBySlug.has(s));
   if (unique.length === 0) {
     throw new Error("No enabled museum archives available to search");
-  }
-
-  const missing = unique.filter((s) => !loadedShards.has(s));
-  if (missing.length > 0 && reqId !== null) {
-    const names = missing.map((s) => shardDescBySlug.get(s)?.linkLabel ?? s).join(", ");
-    postMsg({ id: reqId, type: "status", message: `Loading ${names} archive` });
   }
 
   return Promise.all(unique.map((s) => ensureSingleShard(s)));
@@ -287,14 +358,14 @@ function findDescriptorByGlobalIndex(
   throw new RangeError(`Artwork index ${globalIndex} is out of bounds`);
 }
 
-async function loadVisionEncoder(reqId: number | null): Promise<{
+async function loadVisionEncoder(): Promise<{
   model: PreTrainedModel;
   backend: string;
 }> {
   visionLoading = true;
   try {
     const gpuReady = await hasWebGpu();
-    const progress_callback = makeProgressReporter(reqId, "Loading CLIP vision");
+    const progress_callback = (info: ProgressInfo) => visionTracker.handleProgress(info);
 
     if (gpuReady) {
       try {
@@ -304,9 +375,11 @@ async function loadVisionEncoder(reqId: number | null): Promise<{
           progress_callback,
         });
         activeBackend = "webgpu-q4f16";
+        visionReady = true;
+        visionTracker.markComplete();
         return { model, backend: activeBackend };
       } catch {
-        // Fallback to uint8 WASM
+        visionTracker.reset();
       }
     }
 
@@ -316,23 +389,27 @@ async function loadVisionEncoder(reqId: number | null): Promise<{
       progress_callback,
     });
     activeBackend = "wasm-uint8";
+    visionReady = true;
+    visionTracker.markComplete();
     return { model, backend: activeBackend };
   } finally {
     visionLoading = false;
   }
 }
 
-async function ensureVisionEncoder(reqId: number | null) {
+async function ensureVisionEncoder() {
   if (!visionPromise) {
-    visionPromise = loadVisionEncoder(reqId).catch((err) => {
+    visionPromise = loadVisionEncoder().catch((err) => {
       visionPromise = null;
+      visionReady = false;
+      visionTracker.reset();
       throw err;
     });
   }
   return visionPromise;
 }
 
-async function loadTextEncoder(reqId: number | null): Promise<{
+async function loadTextEncoder(): Promise<{
   tokenizer: PreTrainedTokenizer;
   model: PreTrainedModel;
   backend: string;
@@ -340,8 +417,10 @@ async function loadTextEncoder(reqId: number | null): Promise<{
   textLoading = true;
   try {
     const gpuReady = await hasWebGpu();
-    const progress_callback = makeProgressReporter(reqId, "Loading CLIP text");
-    const tokenizer = await AutoTokenizer.from_pretrained(MODEL_ID);
+    const progress_callback = (info: ProgressInfo) => textTracker.handleProgress(info);
+    const tokenizer = await AutoTokenizer.from_pretrained(MODEL_ID, {
+      progress_callback,
+    });
 
     if (gpuReady) {
       try {
@@ -351,9 +430,11 @@ async function loadTextEncoder(reqId: number | null): Promise<{
           progress_callback,
         });
         activeBackend = "webgpu-q4f16";
+        textReady = true;
+        textTracker.markComplete();
         return { tokenizer, model, backend: activeBackend };
       } catch {
-        // Fallback to uint8 WASM
+        textTracker.reset();
       }
     }
 
@@ -363,20 +444,177 @@ async function loadTextEncoder(reqId: number | null): Promise<{
       progress_callback,
     });
     activeBackend = "wasm-uint8";
+    textReady = true;
+    textTracker.markComplete();
     return { tokenizer, model, backend: activeBackend };
   } finally {
     textLoading = false;
   }
 }
 
-async function ensureTextEncoder(reqId: number | null) {
+async function ensureTextEncoder() {
   if (!textPromise) {
-    textPromise = loadTextEncoder(reqId).catch((err) => {
+    textPromise = loadTextEncoder().catch((err) => {
       textPromise = null;
+      textReady = false;
+      textTracker.reset();
       throw err;
     });
   }
   return textPromise;
+}
+
+interface RequestProgressController {
+  setPhase: (
+    nextPhase: "loading" | "encoding" | "scanning" | "reranking" | "done",
+    label: string,
+    detail?: string,
+    scanFraction?: number
+  ) => void;
+  cleanup: () => void;
+}
+
+function createRequestProgress(
+  reqId: number,
+  options: {
+    basePercent: number;
+    modelKind: "vision" | "text" | "none";
+    targetSlugs: readonly MuseumSlug[];
+  }
+): RequestProgressController {
+  const modelNeeded =
+    (options.modelKind === "vision" && !visionReady) ||
+    (options.modelKind === "text" && !textReady);
+  const missingSlugs = Array.from(new Set(options.targetSlugs)).filter(
+    (s) => !loadedShards.has(s)
+  );
+  const shardsNeeded = missingSlugs.length > 0;
+
+  let phase: "loading" | "encoding" | "scanning" | "reranking" | "done" = "loading";
+  let lastPercent = Math.max(0, Math.min(100, Math.round(options.basePercent)));
+  let lastKey = "";
+
+  const emit = (percent: number, label: string, detail = "") => {
+    const clamped = Math.max(lastPercent, Math.min(100, Math.round(percent)));
+    const key = `${clamped}|${label}|${detail}`;
+    if (key === lastKey) return;
+    lastPercent = clamped;
+    lastKey = key;
+    postMsg({ id: reqId, type: "progress", percent: clamped, label, detail });
+  };
+
+  const emitLoadingSnapshot = () => {
+    if (phase !== "loading") return;
+
+    const modelSnap =
+      options.modelKind === "vision" && modelNeeded
+        ? visionTracker.getSnapshot()
+        : options.modelKind === "text" && modelNeeded
+          ? textTracker.getSnapshot()
+          : { fraction: 1, loadedBytes: 0, totalBytes: 0, hasWeightBytes: false, done: true };
+
+    let loadedShardBytes = 0;
+    let totalShardBytes = 0;
+    let doneCount = 0;
+    if (shardsNeeded) {
+      for (const slug of missingSlugs) {
+        const desc = shardDescBySlug.get(slug);
+        const fallbackTotal = desc ? desc.metadataBytes + desc.embeddingsBytes : 0;
+        const progress = shardProgressMap.get(slug);
+        if (loadedShards.has(slug) || progress?.done) {
+          const size = Math.max(progress?.total ?? 0, fallbackTotal);
+          loadedShardBytes += size;
+          totalShardBytes += size;
+          doneCount += 1;
+        } else if (progress) {
+          loadedShardBytes += progress.loaded;
+          totalShardBytes += Math.max(progress.total, fallbackTotal);
+        } else {
+          totalShardBytes += fallbackTotal;
+        }
+      }
+    }
+
+    const shardsFraction = !shardsNeeded
+      ? 1
+      : totalShardBytes > 0
+        ? Math.min(1, loadedShardBytes / totalShardBytes)
+        : doneCount / missingSlugs.length;
+
+    const pct = computeSearchPercent({
+      basePercent: options.basePercent,
+      phase: "loading",
+      modelNeeded,
+      modelFraction: modelSnap.fraction,
+      shardsNeeded,
+      shardsFraction,
+      scanFraction: 0,
+    });
+
+    if (modelNeeded && !modelSnap.done) {
+      const label = options.modelKind === "vision" ? "Loading CLIP vision" : "Loading CLIP text";
+      let detail = "Preparing model files";
+      if (modelSnap.hasWeightBytes && modelSnap.loadedBytes >= modelSnap.totalBytes) {
+        detail = "Initializing local AI runtime";
+      } else if (modelSnap.hasWeightBytes) {
+        detail = `Downloading model · ${formatBytes(modelSnap.loadedBytes)} / ${formatBytes(modelSnap.totalBytes)}`;
+      }
+      emit(pct, label, detail);
+      return;
+    }
+
+    if (shardsNeeded && doneCount < missingSlugs.length) {
+      const totalLabel = totalShardBytes > 0 ? `${formatBytes(loadedShardBytes)} / ${formatBytes(totalShardBytes)}` : `${doneCount}/${missingSlugs.length}`;
+      emit(
+        pct,
+        "Loading museum archives",
+        `${totalLabel} · ${doneCount}/${missingSlugs.length} museums`
+      );
+      return;
+    }
+
+    if (modelNeeded || shardsNeeded) {
+      emit(pct, "Preparing archive scan", "Finalizing local resources");
+    }
+  };
+
+  const unsubscribers: Array<() => void> = [];
+  if (modelNeeded) {
+    const tracker = options.modelKind === "vision" ? visionTracker : textTracker;
+    unsubscribers.push(tracker.subscribe(emitLoadingSnapshot));
+  }
+  if (shardsNeeded) {
+    shardProgressListeners.add(emitLoadingSnapshot);
+    unsubscribers.push(() => {
+      shardProgressListeners.delete(emitLoadingSnapshot);
+    });
+  }
+
+  if (modelNeeded || shardsNeeded) {
+    emitLoadingSnapshot();
+  }
+
+  return {
+    setPhase(nextPhase, label, detail = "", scanFraction = 0) {
+      phase = nextPhase;
+      const pct = computeSearchPercent({
+        basePercent: options.basePercent,
+        phase: nextPhase,
+        modelNeeded,
+        modelFraction: 1,
+        shardsNeeded,
+        shardsFraction: 1,
+        scanFraction,
+      });
+      emit(pct, label, detail);
+    },
+    cleanup() {
+      for (const unsub of unsubscribers) {
+        unsub();
+      }
+      unsubscribers.length = 0;
+    },
+  };
 }
 
 function getShardFilterMask(
@@ -410,9 +648,13 @@ function rankCandidatesAcrossShards(
     excludeIndices?: ReadonlySet<number> | null;
     steerText?: string;
     steerWeight?: number;
+    onShardScanned?: (scannedWorks: number, totalWorks: number, museumLabel: string) => void;
+    onReranking?: () => void;
   }
 ): RankedArtwork[] {
   const mergedHits: Array<{ index: number; clipScore: number; record: ArtworkRecord }> = [];
+  const totalWorks = shards.reduce((acc, s) => acc + s.desc.count, 0);
+  let scannedWorks = 0;
 
   for (const shard of shards) {
     let localExclude: Set<number> | null = null;
@@ -446,7 +688,12 @@ function rankCandidatesAcrossShards(
         record: shard.metadata[hit.index],
       });
     }
+
+    scannedWorks += shard.desc.count;
+    options.onShardScanned?.(scannedWorks, totalWorks, shard.desc.linkLabel);
   }
+
+  options.onReranking?.();
 
   mergedHits.sort((a, b) => b.clipScore - a.clipScore);
   const topCandidates = mergedHits.slice(0, TOP_K_CANDIDATES);
@@ -507,25 +754,14 @@ function cacheVibeVector(key: string, vec: Float32Array): void {
   vibeVectorCache.set(key, vec);
 }
 
-async function encodeTextQuery(
-  reqId: number,
-  queryText: string,
-  statusLabel?: string
-): Promise<Float32Array> {
+async function encodeTextQuery(queryText: string): Promise<Float32Array> {
   const cacheKey = queryText.trim().toLowerCase().replace(/\s+/g, " ");
   const cached = vibeVectorCache.get(cacheKey);
   if (cached) {
     return cached;
   }
 
-  if (!textPromise) {
-    postMsg({ id: reqId, type: "status", message: "Loading CLIP text" });
-  }
-  const textEnc = await ensureTextEncoder(reqId);
-
-  if (statusLabel) {
-    postMsg({ id: reqId, type: "status", message: statusLabel });
-  }
+  const textEnc = await ensureTextEncoder();
   const textInputs = textEnc.tokenizer([queryText], {
     padding: true,
     truncation: true,
@@ -581,14 +817,14 @@ self.addEventListener("message", async (event: MessageEvent<WorkerRequest>) => {
 
     if (req.type === "prewarm-vision") {
       if (loadedManifest && !textLoading && !visionPromise) {
-        void ensureVisionEncoder(null).catch(() => undefined);
+        void ensureVisionEncoder().catch(() => undefined);
       }
       return;
     }
 
     if (req.type === "prewarm-text") {
       if (loadedManifest && !visionLoading && !textPromise) {
-        void ensureTextEncoder(null).catch(() => undefined);
+        void ensureTextEncoder().catch(() => undefined);
       }
       return;
     }
@@ -615,41 +851,67 @@ self.addEventListener("message", async (event: MessageEvent<WorkerRequest>) => {
       const museum = req.museum ?? "All";
       const targetSlugs = resolveTargetSlugs(manifest, museum, req.enabledMuseums);
 
-      if (!visionPromise) {
-        postMsg({ id: req.id, type: "status", message: "Loading CLIP vision" });
-      }
-      const [vision, shards] = await Promise.all([
-        ensureVisionEncoder(req.id),
-        ensureShards(targetSlugs, req.id),
-      ]);
-
-      const scanTotal = shards.reduce((acc, s) => acc + s.desc.count, 0);
-      postMsg({ id: req.id, type: "status", message: `Scanning ${scanTotal.toLocaleString()} works` });
-      const pixelTensor = new Tensor("float32", req.pixelValues, [1, 3, 224, 224]);
-      const output = (await vision.model({ pixel_values: pixelTensor })) as {
-        image_embeds?: { data: ArrayLike<number> };
-      };
-      if (!output?.image_embeds?.data || !meanVector) {
-        throw new Error("CLIP vision model did not return image_embeds");
-      }
-
-      lastQueryUnit = meanCenterAndNormalize(output.image_embeds.data, meanVector);
-      baseImageUnit = lastQueryUnit;
-      lastExcludeIndices = null;
-      lastSteerText = "";
-      lastSteerWeight = 0;
-
-      const department = req.department ?? "All";
-      const era = req.era ?? "All";
-      const results = rankCandidatesAcrossShards(shards, lastQueryUnit, {
-        mode: "photo",
-        department,
-        era,
-        palette: req.palette,
-        aspectRatio: req.aspectRatio,
+      const prog = createRequestProgress(req.id, {
+        basePercent: 10,
+        modelKind: "vision",
+        targetSlugs,
       });
 
-      postMsg({ id: req.id, type: "results", mode: "photo", department, era, museum, results });
+      try {
+        const [vision, shards] = await Promise.all([
+          ensureVisionEncoder(),
+          ensureShards(targetSlugs),
+        ]);
+
+        const scanTotal = shards.reduce((acc, s) => acc + s.desc.count, 0);
+        prog.setPhase("encoding", "Encoding photograph", "Running CLIP ViT-B/32");
+
+        const pixelTensor = new Tensor("float32", req.pixelValues, [1, 3, 224, 224]);
+        const output = (await vision.model({ pixel_values: pixelTensor })) as {
+          image_embeds?: { data: ArrayLike<number> };
+        };
+        if (!output?.image_embeds?.data || !meanVector) {
+          throw new Error("CLIP vision model did not return image_embeds");
+        }
+
+        lastQueryUnit = meanCenterAndNormalize(output.image_embeds.data, meanVector);
+        baseImageUnit = lastQueryUnit;
+        lastExcludeIndices = null;
+        lastSteerText = "";
+        lastSteerWeight = 0;
+
+        prog.setPhase(
+          "scanning",
+          `Scanning ${scanTotal.toLocaleString()} works`,
+          `0 / ${scanTotal.toLocaleString()} works`
+        );
+
+        const department = req.department ?? "All";
+        const era = req.era ?? "All";
+        const results = rankCandidatesAcrossShards(shards, lastQueryUnit, {
+          mode: "photo",
+          department,
+          era,
+          palette: req.palette,
+          aspectRatio: req.aspectRatio,
+          onShardScanned: (scanned, total, museumLabel) => {
+            prog.setPhase(
+              "scanning",
+              `Scanning ${total.toLocaleString()} works`,
+              `${scanned.toLocaleString()} / ${total.toLocaleString()} · ${museumLabel}`,
+              total > 0 ? scanned / total : 1
+            );
+          },
+          onReranking: () => {
+            prog.setPhase("reranking", "Refining palette & match", "Ranking top works");
+          },
+        });
+
+        prog.setPhase("done", "Match ready", "");
+        postMsg({ id: req.id, type: "results", mode: "photo", department, era, museum, results });
+      } finally {
+        prog.cleanup();
+      }
       return;
     }
 
@@ -658,27 +920,61 @@ self.addEventListener("message", async (event: MessageEvent<WorkerRequest>) => {
       const museum = req.museum ?? "All";
       const targetSlugs = resolveTargetSlugs(manifest, museum, req.enabledMuseums);
 
-      const [textUnit, shards] = await Promise.all([
-        encodeTextQuery(req.id, req.queryText),
-        ensureShards(targetSlugs, req.id),
-      ]);
-
-      lastQueryUnit = textUnit;
-      baseImageUnit = null;
-      lastExcludeIndices = null;
-      lastSteerText = "";
-      lastSteerWeight = 0;
-
-      const department = req.department ?? "All";
-      const era = req.era ?? "All";
-      const results = rankCandidatesAcrossShards(shards, lastQueryUnit, {
-        mode: "vibe",
-        department,
-        era,
-        queryText: req.queryText,
+      const cacheKey = req.queryText.trim().toLowerCase().replace(/\s+/g, " ");
+      const hasCachedText = vibeVectorCache.has(cacheKey);
+      const prog = createRequestProgress(req.id, {
+        basePercent: 6,
+        modelKind: hasCachedText ? "none" : "text",
+        targetSlugs,
       });
 
-      postMsg({ id: req.id, type: "results", mode: "vibe", department, era, museum, results });
+      try {
+        const [, shards] = await Promise.all([
+          hasCachedText ? Promise.resolve(null) : ensureTextEncoder(),
+          ensureShards(targetSlugs),
+        ]);
+
+        const scanTotal = shards.reduce((acc, s) => acc + s.desc.count, 0);
+        prog.setPhase("encoding", "Encoding mood query", `“${req.queryText}”`);
+        const textUnit = await encodeTextQuery(req.queryText);
+
+        lastQueryUnit = textUnit;
+        baseImageUnit = null;
+        lastExcludeIndices = null;
+        lastSteerText = "";
+        lastSteerWeight = 0;
+
+        prog.setPhase(
+          "scanning",
+          `Scanning ${scanTotal.toLocaleString()} works`,
+          `0 / ${scanTotal.toLocaleString()} works`
+        );
+
+        const department = req.department ?? "All";
+        const era = req.era ?? "All";
+        const results = rankCandidatesAcrossShards(shards, lastQueryUnit, {
+          mode: "vibe",
+          department,
+          era,
+          queryText: req.queryText,
+          onShardScanned: (scanned, total, museumLabel) => {
+            prog.setPhase(
+              "scanning",
+              `Scanning ${total.toLocaleString()} works`,
+              `${scanned.toLocaleString()} / ${total.toLocaleString()} · ${museumLabel}`,
+              total > 0 ? scanned / total : 1
+            );
+          },
+          onReranking: () => {
+            prog.setPhase("reranking", "Refining mood matches", "Ranking top works");
+          },
+        });
+
+        prog.setPhase("done", "Match ready", "");
+        postMsg({ id: req.id, type: "results", mode: "vibe", department, era, museum, results });
+      } finally {
+        prog.cleanup();
+      }
       return;
     }
 
@@ -692,39 +988,69 @@ self.addEventListener("message", async (event: MessageEvent<WorkerRequest>) => {
       );
 
       const neededSlugs = Array.from(new Set([srcDesc.slug, ...targetSlugs]));
-      const loaded = await ensureShards(neededSlugs, req.id);
-      const srcShard = loaded.find((s) => s.desc.slug === srcDesc.slug)!;
-      const targetShards = loaded.filter((s) => targetSlugs.includes(s.desc.slug));
-
-      lastQueryUnit = extractRowVectorScaled(
-        srcShard.embeddings,
-        localIndex,
-        srcShard.rowScales[localIndex],
-        VECTOR_DIMENSIONS
-      );
-      baseImageUnit = lastQueryUnit;
-      lastExcludeIndices = new Set([req.artworkIndex]);
-      lastSteerText = "";
-      lastSteerWeight = 0;
-
-      const department = req.department ?? "All";
-      const era = req.era ?? "All";
-      const results = rankCandidatesAcrossShards(targetShards, lastQueryUnit, {
-        mode: "walk",
-        department,
-        era,
-        excludeIndices: lastExcludeIndices,
+      const prog = createRequestProgress(req.id, {
+        basePercent: 8,
+        modelKind: "none",
+        targetSlugs: neededSlugs,
       });
-      postMsg({
-        id: req.id,
-        type: "results",
-        mode: "walk",
-        department,
-        era,
-        museum,
-        source: toRankedSource(srcShard, localIndex),
-        results,
-      });
+
+      try {
+        const loaded = await ensureShards(neededSlugs);
+        const srcShard = loaded.find((s) => s.desc.slug === srcDesc.slug)!;
+        const targetShards = loaded.filter((s) => targetSlugs.includes(s.desc.slug));
+        const scanTotal = targetShards.reduce((acc, s) => acc + s.desc.count, 0);
+
+        lastQueryUnit = extractRowVectorScaled(
+          srcShard.embeddings,
+          localIndex,
+          srcShard.rowScales[localIndex],
+          VECTOR_DIMENSIONS
+        );
+        baseImageUnit = lastQueryUnit;
+        lastExcludeIndices = new Set([req.artworkIndex]);
+        lastSteerText = "";
+        lastSteerWeight = 0;
+
+        prog.setPhase(
+          "scanning",
+          `Scanning ${scanTotal.toLocaleString()} works`,
+          `0 / ${scanTotal.toLocaleString()} works`
+        );
+
+        const department = req.department ?? "All";
+        const era = req.era ?? "All";
+        const results = rankCandidatesAcrossShards(targetShards, lastQueryUnit, {
+          mode: "walk",
+          department,
+          era,
+          excludeIndices: lastExcludeIndices,
+          onShardScanned: (scanned, total, museumLabel) => {
+            prog.setPhase(
+              "scanning",
+              `Scanning ${total.toLocaleString()} works`,
+              `${scanned.toLocaleString()} / ${total.toLocaleString()} · ${museumLabel}`,
+              total > 0 ? scanned / total : 1
+            );
+          },
+          onReranking: () => {
+            prog.setPhase("reranking", "Curating neighboring works", "Ranking top works");
+          },
+        });
+
+        prog.setPhase("done", "Match ready", "");
+        postMsg({
+          id: req.id,
+          type: "results",
+          mode: "walk",
+          department,
+          era,
+          museum,
+          source: toRankedSource(srcShard, localIndex),
+          results,
+        });
+      } finally {
+        prog.cleanup();
+      }
       return;
     }
 
@@ -735,49 +1061,78 @@ self.addEventListener("message", async (event: MessageEvent<WorkerRequest>) => {
       const targetSlugs = resolveTargetSlugs(manifest, museum, req.enabledMuseums);
       const neededSlugs = Array.from(new Set([srcSlug, ...targetSlugs]));
 
-      const loaded = await ensureShards(neededSlugs, req.id);
-      const srcShard = loaded.find((s) => s.desc.slug === srcSlug);
-      if (!srcShard) {
-        throw new Error(`Archive ${srcSlug} is not available`);
-      }
-      const localIndex = srcShard.idToLocalIndex.get(req.objectId);
-      if (localIndex === undefined) {
-        throw new Error(`Artwork No. ${req.objectId} was not found in this index`);
-      }
-
-      const globalIndex = srcShard.desc.offset + localIndex;
-      const targetShards = loaded.filter((s) => targetSlugs.includes(s.desc.slug));
-
-      lastQueryUnit = extractRowVectorScaled(
-        srcShard.embeddings,
-        localIndex,
-        srcShard.rowScales[localIndex],
-        VECTOR_DIMENSIONS
-      );
-      baseImageUnit = lastQueryUnit;
-      lastExcludeIndices = new Set([globalIndex]);
-      lastSteerText = "";
-      lastSteerWeight = 0;
-
-      const department = req.department ?? "All";
-      const era = req.era ?? "All";
-      const neighbors = rankCandidatesAcrossShards(targetShards, lastQueryUnit, {
-        mode: "walk",
-        department,
-        era,
-        excludeIndices: lastExcludeIndices,
+      const prog = createRequestProgress(req.id, {
+        basePercent: 8,
+        modelKind: "none",
+        targetSlugs: neededSlugs,
       });
-      const source = toRankedSource(srcShard, localIndex);
-      postMsg({
-        id: req.id,
-        type: "results",
-        mode: "walk",
-        department,
-        era,
-        museum,
-        source,
-        results: [source, ...neighbors],
-      });
+
+      try {
+        const loaded = await ensureShards(neededSlugs);
+        const srcShard = loaded.find((s) => s.desc.slug === srcSlug);
+        if (!srcShard) {
+          throw new Error(`Archive ${srcSlug} is not available`);
+        }
+        const localIndex = srcShard.idToLocalIndex.get(req.objectId);
+        if (localIndex === undefined) {
+          throw new Error(`Artwork No. ${req.objectId} was not found in this index`);
+        }
+
+        const globalIndex = srcShard.desc.offset + localIndex;
+        const targetShards = loaded.filter((s) => targetSlugs.includes(s.desc.slug));
+        const scanTotal = targetShards.reduce((acc, s) => acc + s.desc.count, 0);
+
+        lastQueryUnit = extractRowVectorScaled(
+          srcShard.embeddings,
+          localIndex,
+          srcShard.rowScales[localIndex],
+          VECTOR_DIMENSIONS
+        );
+        baseImageUnit = lastQueryUnit;
+        lastExcludeIndices = new Set([globalIndex]);
+        lastSteerText = "";
+        lastSteerWeight = 0;
+
+        prog.setPhase(
+          "scanning",
+          `Scanning ${scanTotal.toLocaleString()} works`,
+          `0 / ${scanTotal.toLocaleString()} works`
+        );
+
+        const department = req.department ?? "All";
+        const era = req.era ?? "All";
+        const neighbors = rankCandidatesAcrossShards(targetShards, lastQueryUnit, {
+          mode: "walk",
+          department,
+          era,
+          excludeIndices: lastExcludeIndices,
+          onShardScanned: (scanned, total, museumLabel) => {
+            prog.setPhase(
+              "scanning",
+              `Scanning ${total.toLocaleString()} works`,
+              `${scanned.toLocaleString()} / ${total.toLocaleString()} · ${museumLabel}`,
+              total > 0 ? scanned / total : 1
+            );
+          },
+          onReranking: () => {
+            prog.setPhase("reranking", "Opening catalogue work", "Ranking related works");
+          },
+        });
+        const source = toRankedSource(srcShard, localIndex);
+        prog.setPhase("done", "Match ready", "");
+        postMsg({
+          id: req.id,
+          type: "results",
+          mode: "walk",
+          department,
+          era,
+          museum,
+          source,
+          results: [source, ...neighbors],
+        });
+      } finally {
+        prog.cleanup();
+      }
       return;
     }
 
@@ -797,7 +1152,7 @@ self.addEventListener("message", async (event: MessageEvent<WorkerRequest>) => {
         : 0;
 
       if (!trimmed || weight <= 0) {
-        const shards = await ensureShards(targetSlugs, req.id);
+        const shards = await ensureShards(targetSlugs);
         lastQueryUnit = baseImageUnit;
         lastSteerText = "";
         lastSteerWeight = 0;
@@ -813,10 +1168,39 @@ self.addEventListener("message", async (event: MessageEvent<WorkerRequest>) => {
         return;
       }
 
-      const [textUnit, shards] = await Promise.all([
-        encodeTextQuery(req.id, trimmed),
-        ensureShards(targetSlugs, req.id),
-      ]);
+      let unsubSteer: (() => void) | null = null;
+      if (!textReady) {
+        let lastSteerPct = -1;
+        const emitSteerProgress = () => {
+          const snap = textTracker.getSnapshot();
+          const pct = Math.max(0, Math.min(95, Math.round(snap.fraction * 95)));
+          if (pct !== lastSteerPct) {
+            lastSteerPct = pct;
+            postMsg({
+              id: req.id,
+              type: "progress",
+              percent: pct,
+              label: "Loading CLIP text",
+              detail: snap.hasWeightBytes
+                ? `Downloading model · ${formatBytes(snap.loadedBytes)} / ${formatBytes(snap.totalBytes)}`
+                : undefined,
+            });
+          }
+        };
+        unsubSteer = textTracker.subscribe(emitSteerProgress);
+        emitSteerProgress();
+      }
+
+      let textUnit: Float32Array;
+      let shards: LoadedShard[];
+      try {
+        [textUnit, shards] = await Promise.all([
+          encodeTextQuery(trimmed),
+          ensureShards(targetSlugs),
+        ]);
+      } finally {
+        unsubSteer?.();
+      }
 
       lastQueryUnit = blendVectorsToUnit(baseImageUnit, textUnit, weight);
       lastSteerText = trimmed;
@@ -843,64 +1227,93 @@ self.addEventListener("message", async (event: MessageEvent<WorkerRequest>) => {
       const sourceSlugs = req.objectIds.map((id) => museumSlugFromObjectId(id));
       const neededSlugs = Array.from(new Set([...sourceSlugs, ...targetSlugs]));
 
-      const loaded = await ensureShards(neededSlugs, req.id);
-      const loadedMap = new Map(loaded.map((s) => [s.desc.slug, s]));
-      const targetShards = loaded.filter((s) => targetSlugs.includes(s.desc.slug));
+      const prog = createRequestProgress(req.id, {
+        basePercent: 8,
+        modelKind: "none",
+        targetSlugs: neededSlugs,
+      });
 
-      const acc = new Float32Array(VECTOR_DIMENSIONS);
-      const excludeSet = new Set<number>();
-      let validCount = 0;
+      try {
+        const loaded = await ensureShards(neededSlugs);
+        const loadedMap = new Map(loaded.map((s) => [s.desc.slug, s]));
+        const targetShards = loaded.filter((s) => targetSlugs.includes(s.desc.slug));
+        const scanTotal = targetShards.reduce((acc, s) => acc + s.desc.count, 0);
 
-      for (const id of req.objectIds) {
-        const slug = museumSlugFromObjectId(id);
-        const shard = loadedMap.get(slug);
-        if (!shard) continue;
-        const localIdx = shard.idToLocalIndex.get(id);
-        if (localIdx === undefined) continue;
-        const globalIdx = shard.desc.offset + localIdx;
-        if (excludeSet.has(globalIdx)) continue;
+        const acc = new Float32Array(VECTOR_DIMENSIONS);
+        const excludeSet = new Set<number>();
+        let validCount = 0;
 
-        excludeSet.add(globalIdx);
-        const vec = extractRowVectorScaled(
-          shard.embeddings,
-          localIdx,
-          shard.rowScales[localIdx],
-          VECTOR_DIMENSIONS
-        );
-        for (let j = 0; j < VECTOR_DIMENSIONS; j += 1) {
-          acc[j] += vec[j];
+        for (const id of req.objectIds) {
+          const slug = museumSlugFromObjectId(id);
+          const shard = loadedMap.get(slug);
+          if (!shard) continue;
+          const localIdx = shard.idToLocalIndex.get(id);
+          if (localIdx === undefined) continue;
+          const globalIdx = shard.desc.offset + localIdx;
+          if (excludeSet.has(globalIdx)) continue;
+
+          excludeSet.add(globalIdx);
+          const vec = extractRowVectorScaled(
+            shard.embeddings,
+            localIdx,
+            shard.rowScales[localIdx],
+            VECTOR_DIMENSIONS
+          );
+          for (let j = 0; j < VECTOR_DIMENSIONS; j += 1) {
+            acc[j] += vec[j];
+          }
+          validCount += 1;
         }
-        validCount += 1;
+
+        if (validCount === 0) {
+          throw new Error("None of the saved works were found in this index");
+        }
+
+        const centroid = l2Normalize(acc);
+        baseImageUnit = centroid;
+        lastQueryUnit = centroid;
+        lastExcludeIndices = excludeSet;
+        lastSteerText = "";
+        lastSteerWeight = 0;
+
+        prog.setPhase(
+          "scanning",
+          `Scanning ${scanTotal.toLocaleString()} works`,
+          `0 / ${scanTotal.toLocaleString()} works`
+        );
+
+        const department = req.department ?? "All";
+        const era = req.era ?? "All";
+        const results = rankCandidatesAcrossShards(targetShards, lastQueryUnit, {
+          mode: "walk",
+          department,
+          era,
+          excludeIndices: lastExcludeIndices,
+          onShardScanned: (scanned, total, museumLabel) => {
+            prog.setPhase(
+              "scanning",
+              `Scanning ${total.toLocaleString()} works`,
+              `${scanned.toLocaleString()} / ${total.toLocaleString()} · ${museumLabel}`,
+              total > 0 ? scanned / total : 1
+            );
+          },
+          onReranking: () => {
+            prog.setPhase("reranking", "Curating collection walk", "Ranking top works");
+          },
+        });
+        prog.setPhase("done", "Match ready", "");
+        postMsg({
+          id: req.id,
+          type: "results",
+          mode: "walk",
+          department,
+          era,
+          museum,
+          results,
+        });
+      } finally {
+        prog.cleanup();
       }
-
-      if (validCount === 0) {
-        throw new Error("None of the saved works were found in this index");
-      }
-
-      const centroid = l2Normalize(acc);
-      baseImageUnit = centroid;
-      lastQueryUnit = centroid;
-      lastExcludeIndices = excludeSet;
-      lastSteerText = "";
-      lastSteerWeight = 0;
-
-      const department = req.department ?? "All";
-      const era = req.era ?? "All";
-      const results = rankCandidatesAcrossShards(targetShards, lastQueryUnit, {
-        mode: "walk",
-        department,
-        era,
-        excludeIndices: lastExcludeIndices,
-      });
-      postMsg({
-        id: req.id,
-        type: "results",
-        mode: "walk",
-        department,
-        era,
-        museum,
-        results,
-      });
       return;
     }
 
@@ -913,7 +1326,7 @@ self.addEventListener("message", async (event: MessageEvent<WorkerRequest>) => {
             .filter((slug) => shardDescBySlug.has(slug))
         )
       );
-      const loaded = neededSlugs.length > 0 ? await ensureShards(neededSlugs, req.id) : [];
+      const loaded = neededSlugs.length > 0 ? await ensureShards(neededSlugs) : [];
       const loadedMap = new Map(loaded.map((s) => [s.desc.slug, s]));
 
       const artworks: RankedArtwork[] = [];
@@ -943,7 +1356,7 @@ self.addEventListener("message", async (event: MessageEvent<WorkerRequest>) => {
       const museum = req.museum ?? "All";
       const era = req.era ?? "All";
       const targetSlugs = resolveTargetSlugs(manifest, museum, req.enabledMuseums);
-      const shards = await ensureShards(targetSlugs, req.id);
+      const shards = await ensureShards(targetSlugs);
 
       const excludeIndices =
         lastExcludeIndices ??

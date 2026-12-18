@@ -28,20 +28,44 @@ export function versionedAssetUrl(path: string, version: string = getDataVersion
   return `${path}${sep}v=${encodeURIComponent(version)}`;
 }
 
-export function buildArtworkImageSrc(rawUrl: string): string {
+export function isArtInstituteImageUrl(rawUrl: string): boolean {
   try {
     const url = new URL(rawUrl);
-    if (
+    return (
       url.protocol === "https:" &&
       url.hostname.toLowerCase() === "www.artic.edu" &&
       url.port === "" &&
       url.username === "" &&
       url.password === ""
-    ) {
-      return `/api/img?url=${encodeURIComponent(rawUrl)}`;
-    }
+    );
   } catch {
+    return false;
+  }
+}
+
+function currentLocationProtocol(): string {
+  const loc = (globalThis as { location?: { protocol?: string } }).location;
+  return typeof loc?.protocol === "string" && loc.protocol ? loc.protocol : "https:";
+}
+
+export function buildArtworkImageSrc(rawUrl: string, originProtocol?: string): string {
+  if (!isArtInstituteImageUrl(rawUrl)) {
     return rawUrl;
   }
-  return rawUrl;
+  const protocol = originProtocol ?? currentLocationProtocol();
+  if (protocol === "https:") {
+    return rawUrl;
+  }
+  return `/api/img?url=${encodeURIComponent(rawUrl)}`;
+}
+
+export function buildExportImageSrc(rawUrl: string, originProtocol?: string): string {
+  if (rawUrl.startsWith("data:") || rawUrl.startsWith("blob:") || rawUrl.startsWith("/")) {
+    return rawUrl;
+  }
+  const protocol = originProtocol ?? currentLocationProtocol();
+  if (protocol === "https:" && isArtInstituteImageUrl(rawUrl)) {
+    return rawUrl;
+  }
+  return `/api/img?url=${encodeURIComponent(rawUrl)}`;
 }
