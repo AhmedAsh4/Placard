@@ -1,0 +1,2389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Placard — Find Your Art Twin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+  <style>
+    /* ==========================================================================
+       DESIGN TOKENS — LOCKED ARCHIVAL SYSTEM
+       ========================================================================== */
+    :root {
+      --bg: #F6F4EF;
+      --surface: #FCFBF8;
+      --border: #E5E0D8;
+      --text-primary: #1C1B19;
+      --text-secondary: #6E6A63;
+      --accent: #9E4735;
+      --accent-hover: #83392A;
+      --font-serif: 'Instrument Serif', Georgia, serif;
+      --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      --radius-frame: 2px;
+      --radius-btn: 4px;
+      --shadow-frame: 0 12px 32px -12px rgba(28, 27, 25, 0.14), 0 2px 6px -1px rgba(28, 27, 25, 0.06);
+      --shadow-subtle: 0 2px 8px -2px rgba(28, 27, 25, 0.07);
+      --transition: 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* ==========================================================================
+       RESET & BASE
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+    }
+
+    button, input {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* ==========================================================================
+       LAYOUT & HEADER
+       ========================================================================== */
+    .app-shell {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 24px 72px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 0;
+      border-bottom: 1px solid var(--border);
+      gap: 16px;
+    }
+
+    .wordmark {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+      background: none;
+      border: none;
+      padding: 8px 0;
+      cursor: pointer;
+    }
+
+    .top-bar-right {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .local-badge {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .local-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background-color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-btn);
+      padding: 0 14px;
+      min-height: 40px;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: border-color var(--transition), background-color var(--transition), color var(--transition);
+    }
+
+    .btn-ghost:hover {
+      border-color: var(--text-primary);
+      background-color: var(--surface);
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      border: 1px solid var(--accent);
+      border-radius: var(--radius-btn);
+      padding: 0 18px;
+      min-height: 40px;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--surface);
+      cursor: pointer;
+      transition: background-color var(--transition), border-color var(--transition);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-btn);
+      padding: 0 16px;
+      min-height: 40px;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: border-color var(--transition), background-color var(--transition);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--text-primary);
+    }
+
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .view-section {
+      display: none;
+      animation: fadeIn 260ms ease-out;
+    }
+
+    .view-section.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ==========================================================================
+       LANDING VIEW
+       ========================================================================== */
+    .landing-wrap {
+      max-width: 680px;
+      margin: 44px auto 0;
+      width: 100%;
+    }
+
+    .landing-header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    .landing-title {
+      font-family: var(--font-serif);
+      font-size: clamp(36px, 5vw, 52px);
+      font-weight: 400;
+      line-height: 1.08;
+      margin: 0 0 10px;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .landing-subtitle {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin: 0;
+      letter-spacing: 0.02em;
+    }
+
+    /* Gallery Picture Frame Upload Zone */
+    .gallery-frame-outer {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-frame);
+      padding: 20px;
+      box-shadow: var(--shadow-frame);
+      transition: border-color var(--transition), transform var(--transition);
+    }
+
+    .gallery-frame-outer.drag-over {
+      border-color: var(--accent);
+    }
+
+    .drop-zone {
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-frame);
+      background-color: var(--bg);
+      aspect-ratio: 4 / 3;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px;
+      cursor: pointer;
+      transition: border-color var(--transition), background-color var(--transition);
+    }
+
+    .drop-zone:hover,
+    .gallery-frame-outer.drag-over .drop-zone {
+      border-color: var(--accent);
+      background-color: #F3EFE7;
+    }
+
+    .drop-icon {
+      width: 36px;
+      height: 36px;
+      margin-bottom: 16px;
+      color: var(--text-secondary);
+    }
+
+    .drop-title {
+      font-family: var(--font-serif);
+      font-size: 26px;
+      font-weight: 400;
+      margin: 0 0 6px;
+      color: var(--text-primary);
+    }
+
+    .drop-hint {
+      font-size: 11px;
+      color: var(--text-secondary);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin: 0 0 20px;
+    }
+
+    /* Vibe Text Search Panel */
+    .vibe-panel {
+      display: none;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-frame);
+      aspect-ratio: 4 / 3;
+      padding: 32px;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .vibe-panel.active {
+      display: flex;
+    }
+
+    .drop-zone.hidden {
+      display: none;
+    }
+
+    .vibe-label {
+      font-family: var(--font-serif);
+      font-size: 26px;
+      margin: 0 0 8px;
+      color: var(--text-primary);
+    }
+
+    .vibe-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin: 0 0 24px;
+      max-width: 400px;
+    }
+
+    .vibe-form {
+      display: flex;
+      width: 100%;
+      max-width: 480px;
+      gap: 8px;
+    }
+
+    .vibe-input {
+      flex: 1;
+      min-height: 42px;
+      padding: 0 14px;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-btn);
+      font-size: 13px;
+      color: var(--text-primary);
+    }
+
+    .vibe-input::placeholder {
+      color: var(--text-secondary);
+    }
+
+    .vibe-suggestions {
+      margin-top: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .vibe-chip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-btn);
+      padding: 6px 10px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: border-color var(--transition), color var(--transition);
+    }
+
+    .vibe-chip:hover {
+      border-color: var(--text-primary);
+      color: var(--text-primary);
+    }
+
+    /* Mode Toggle */
+    .mode-toggle-wrap {
+      display: flex;
+      justify-content: center;
+      margin-top: 20px;
+    }
+
+    .mode-toggle {
+      display: inline-flex;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-btn);
+      padding: 3px;
+    }
+
+    .mode-btn {
+      background: transparent;
+      border: none;
+      border-radius: 3px;
+      padding: 0 16px;
+      min-height: 36px;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: background-color var(--transition), color var(--transition);
+    }
+
+    .mode-btn.active {
+      background-color: var(--text-primary);
+      color: var(--surface);
+    }
+
+    /* Try-It Polaroid Strip */
+    .try-strip-section {
+      margin-top: 40px;
+      padding-top: 28px;
+      border-top: 1px solid var(--border);
+    }
+
+    .strip-heading {
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      text-align: center;
+      margin: 0 0 18px;
+    }
+
+    .polaroid-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    .polaroid-card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-frame);
+      padding: 8px 8px 12px;
+      box-shadow: var(--shadow-subtle);
+      cursor: pointer;
+      text-align: left;
+      transition: transform var(--transition), border-color var(--transition);
+    }
+
+    .polaroid-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+
+    .polaroid-img {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      border-radius: 1px;
+      margin-bottom: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .polaroid-label {
+      font-family: var(--font-serif);
+      font-size: 17px;
+      line-height: 1.2;
+      color: var(--text-primary);
+      display: block;
+    }
+
+    .polaroid-meta {
+      font-size: 10px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-top: 2px;
+      display: block;
+    }
+
+    /* ==========================================================================
+       SCANNING TRANSITION VIEW
+       ========================================================================== */
+    .scanning-wrap {
+      max-width: 480px;
+      margin: 120px auto;
+      text-align: center;
+      padding: 40px 24px;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-frame);
+      box-shadow: var(--shadow-subtle);
+    }
+
+    .scan-bar-track {
+      width: 100%;
+      height: 2px;
+      background-color: var(--border);
+      margin: 20px 0 16px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .scan-bar-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      height: 100%;
+      width: 40%;
+      background-color: var(--accent);
+      animation: scanSlide 650ms ease-in-out infinite;
+    }
+
+    @keyframes scanSlide {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(300%); }
+    }
+
+    .scan-title {
+      font-family: var(--font-serif);
+      font-size: 28px;
+      font-style: italic;
+      margin: 0;
+      color: var(--text-primary);
+    }
+
+    .scan-status {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      margin: 0;
+    }
+
+    /* ==========================================================================
+       DIPTYCH REVEAL VIEW
+       ========================================================================== */
+    .reveal-wrap {
+      margin-top: 32px;
+    }
+
+    .diptych-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 32px;
+      align-items: start;
+    }
+
+    .art-column {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .column-kicker {
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      margin: 0 0 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .match-pill {
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    .framed-mat {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-frame);
+      padding: 20px;
+      box-shadow: var(--shadow-frame);
+    }
+
+    .framed-image-wrap {
+      width: 100%;
+      aspect-ratio: 4 / 5;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .framed-image-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .vibe-query-card {
+      width: 100%;
+      height: 100%;
+      padding: 32px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      background-color: var(--bg);
+    }
+
+    .vibe-query-quote {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: 32px;
+      line-height: 1.2;
+      color: var(--text-primary);
+      margin: 0 0 14px;
+    }
+
+    .vibe-query-tag {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-secondary);
+    }
+
+    /* Museum Wall Placard */
+    .wall-placard {
+      margin-top: 20px;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-frame);
+      padding: 20px 22px;
+      box-shadow: var(--shadow-subtle);
+    }
+
+    .placard-title {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: 28px;
+      line-height: 1.15;
+      margin: 0 0 6px;
+      color: var(--text-primary);
+    }
+
+    .placard-artist {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-primary);
+      margin: 0 0 12px;
+    }
+
+    .placard-meta-grid {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 4px 16px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .placard-meta-key {
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+    }
+
+    .placard-meta-val {
+      color: var(--text-primary);
+    }
+
+    .placard-footer {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+    }
+
+    .met-link {
+      color: var(--accent);
+      text-decoration: none;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .met-link:hover {
+      text-decoration: underline;
+    }
+
+    /* Color Harmony Strip */
+    .harmony-box {
+      margin-top: 20px;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-frame);
+      padding: 16px 20px;
+    }
+
+    .harmony-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-secondary);
+    }
+
+    .harmony-strip {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      height: 28px;
+      border-radius: 2px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .harmony-swatch {
+      height: 100%;
+      position: relative;
+    }
+
+    .harmony-codes {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      margin-top: 6px;
+      font-size: 10px;
+      color: var(--text-secondary);
+      text-align: center;
+    }
+
+    /* Action Bar */
+    .action-bar {
+      margin-top: 28px;
+      padding: 18px 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .action-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    /* Curator's Filter Bar */
+    .curator-section {
+      margin-top: 32px;
+    }
+
+    .curator-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .section-label {
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      margin: 0;
+    }
+
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .filter-pill {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-btn);
+      padding: 0 14px;
+      min-height: 36px;
+      font-size: 11px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: background-color var(--transition), color var(--transition), border-color var(--transition);
+    }
+
+    .filter-pill:hover {
+      border-color: var(--text-primary);
+      color: var(--text-primary);
+    }
+
+    .filter-pill.active {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: var(--surface);
+    }
+
+    /* Runners-Up Filmstrip */
+    .filmstrip-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 16px;
+    }
+
+    .runner-card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-frame);
+      padding: 10px;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color var(--transition), transform var(--transition);
+    }
+
+    .runner-card:hover {
+      border-color: var(--text-primary);
+      transform: translateY(-2px);
+    }
+
+    .runner-card.active {
+      border-color: var(--accent);
+    }
+
+    .runner-img {
+      width: 100%;
+      aspect-ratio: 4 / 5;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+
+    .runner-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 10px;
+      color: var(--text-secondary);
+      margin-bottom: 3px;
+    }
+
+    .runner-score {
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    .runner-title {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: 16px;
+      line-height: 1.2;
+      color: var(--text-primary);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* ==========================================================================
+       MODAL (ABOUT / PRIVACY)
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(28, 27, 25, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-dialog {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-frame);
+      max-width: 540px;
+      width: 100%;
+      padding: 28px 30px;
+      box-shadow: var(--shadow-frame);
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+
+    .modal-title {
+      font-family: var(--font-serif);
+      font-size: 28px;
+      font-weight: 400;
+      margin: 0;
+    }
+
+    .modal-body p {
+      margin: 0 0 14px;
+      color: var(--text-secondary);
+      font-size: 12px;
+      line-height: 1.65;
+    }
+
+    .modal-body strong {
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    .arch-list {
+      list-style: none;
+      padding: 14px 16px;
+      margin: 16px 0;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-frame);
+      font-size: 11px;
+    }
+
+    .arch-list li {
+      padding: 5px 0;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .arch-list li:last-child {
+      border-bottom: none;
+    }
+
+    /* Inline Status Toast */
+    .status-toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background-color: var(--text-primary);
+      color: var(--surface);
+      padding: 10px 16px;
+      border-radius: var(--radius-btn);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: opacity var(--transition), transform var(--transition);
+      z-index: 120;
+    }
+
+    .status-toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ==========================================================================
+       RESPONSIVE (< 768px)
+       ========================================================================== */
+    @media (max-width: 768px) {
+      .app-shell {
+        padding: 0 16px 56px;
+      }
+
+      .top-bar {
+        padding: 16px 0;
+      }
+
+      .local-badge {
+        display: none;
+      }
+
+      .landing-wrap {
+        margin-top: 28px;
+      }
+
+      .gallery-frame-outer {
+        padding: 12px;
+      }
+
+      .drop-zone,
+      .vibe-panel {
+        aspect-ratio: auto;
+        min-height: 260px;
+        padding: 24px 16px;
+      }
+
+      .vibe-form {
+        flex-direction: column;
+      }
+
+      .polaroid-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+      }
+
+      .diptych-grid {
+        grid-template-columns: 1fr;
+        gap: 24px;
+      }
+
+      .framed-mat {
+        padding: 14px;
+      }
+
+      .action-bar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .action-group {
+        flex-direction: column;
+      }
+
+      .action-group button {
+        width: 100%;
+      }
+
+      .filmstrip-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP BAR -->
+    <header class="top-bar">
+      <button type="button" class="wordmark" id="logoBtn" aria-label="Placard Home">PLACARD</button>
+      <div class="top-bar-right">
+        <div class="local-badge" aria-label="100 percent local, zero upload">
+          <span class="local-dot" aria-hidden="true"></span>
+          <span>100% LOCAL · ZERO UPLOAD</span>
+        </div>
+        <button type="button" class="btn-ghost" id="aboutBtn">About</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- ====================================================================
+           VIEW 1: LANDING STATE
+           ==================================================================== -->
+      <section id="landingView" class="view-section active" aria-label="Upload or describe a photograph">
+        <div class="landing-wrap">
+          <div class="landing-header">
+            <h1 class="landing-title">Find your counterpart in art history.</h1>
+            <p class="landing-subtitle">Client-side visual search across The Met Open Access collection.</p>
+          </div>
+
+          <div class="gallery-frame-outer" id="dropFrame">
+            <!-- Photo Upload Drop Zone -->
+            <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="Upload a photograph to match against The Met collection">
+              <svg class="drop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="1"></rect>
+                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                <path d="M21 15l-5-5L5 21"></path>
+              </svg>
+              <p class="drop-title">Hang a photograph here</p>
+              <p class="drop-hint">Drag and drop, or click to select · Stays on your device</p>
+              <span class="btn-primary">Choose Image</span>
+              <input type="file" id="fileInput" accept="image/*" class="sr-only" />
+            </div>
+
+            <!-- Describe a Vibe Panel -->
+            <div class="vibe-panel" id="vibePanel">
+              <p class="vibe-label">Describe a mood, scene, or palette</p>
+              <p class="vibe-sub">Shared text-image embedding space searches paintings, sculpture, and objects by atmosphere.</p>
+              <form class="vibe-form" id="vibeForm">
+                <label for="vibeInput" class="sr-only">Describe a vibe</label>
+                <input
+                  type="text"
+                  id="vibeInput"
+                  class="vibe-input"
+                  placeholder="e.g. moody rainy night, warm gold ceramic, quiet portrait"
+                  autocomplete="off"
+                />
+                <button type="submit" class="btn-primary">Search</button>
+              </form>
+              <div class="vibe-suggestions" aria-label="Example prompts">
+                <button type="button" class="vibe-chip" data-vibe="moody rainy night">moody rainy night</button>
+                <button type="button" class="vibe-chip" data-vibe="warm amber still life">warm amber still life</button>
+                <button type="button" class="vibe-chip" data-vibe="quiet marble portrait">quiet marble portrait</button>
+                <button type="button" class="vibe-chip" data-vibe="ceremonial etched steel">ceremonial etched steel</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mode Toggle -->
+          <div class="mode-toggle-wrap">
+            <div class="mode-toggle" role="tablist" aria-label="Search mode">
+              <button type="button" class="mode-btn active" id="modeUploadBtn" role="tab" aria-selected="true">Upload Photo</button>
+              <button type="button" class="mode-btn" id="modeVibeBtn" role="tab" aria-selected="false">Describe a Vibe</button>
+            </div>
+          </div>
+
+          <!-- 1-Click Try-It Strip -->
+          <div class="try-strip-section">
+            <p class="strip-heading">Or try a sample photograph</p>
+            <div class="polaroid-grid" id="sampleGrid">
+              <!-- Populated by JS with procedural painterly samples -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           VIEW 2: SCANNING TRANSITION
+           ==================================================================== -->
+      <section id="scanningView" class="view-section" aria-live="polite">
+        <div class="scanning-wrap">
+          <p class="scan-title">Consulting the archives</p>
+          <div class="scan-bar-track" aria-hidden="true">
+            <div class="scan-bar-fill"></div>
+          </div>
+          <p class="scan-status">Embedding locally · Scanning 15,000 Met works...</p>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           VIEW 3: DIPTYCH REVEAL
+           ==================================================================== -->
+      <section id="revealView" class="view-section" aria-label="Matched artwork results">
+        <div class="reveal-wrap">
+          <div class="diptych-grid">
+            <!-- Left Column: User Query -->
+            <div class="art-column">
+              <div class="column-kicker">
+                <span id="leftKickerLabel">YOUR PHOTOGRAPH</span>
+                <span id="leftKickerMeta">LOCAL INPUT</span>
+              </div>
+              <div class="framed-mat">
+                <div class="framed-image-wrap" id="queryFrameContent">
+                  <!-- Image or Vibe Quote injected here -->
+                </div>
+              </div>
+
+              <!-- Color Harmony Strip -->
+              <div class="harmony-box">
+                <div class="harmony-header">
+                  <span>Color Harmony</span>
+                  <span>5 Shared Tones</span>
+                </div>
+                <div class="harmony-strip" id="harmonyStrip"></div>
+                <div class="harmony-codes" id="harmonyCodes"></div>
+              </div>
+            </div>
+
+            <!-- Right Column: Matched Met Artwork -->
+            <div class="art-column">
+              <div class="column-kicker">
+                <span>THE MET COLLECTION</span>
+                <span class="match-pill" id="matchScoreLabel">94% MATCH</span>
+              </div>
+              <div class="framed-mat">
+                <div class="framed-image-wrap">
+                  <img id="matchedArtImg" alt="" />
+                </div>
+              </div>
+
+              <!-- Museum Wall Placard -->
+              <article class="wall-placard" aria-label="Museum wall placard">
+                <h2 class="placard-title" id="placardTitle">Title</h2>
+                <p class="placard-artist" id="placardArtist">Artist</p>
+                <div class="placard-meta-grid">
+                  <span class="placard-meta-key">Date</span>
+                  <span class="placard-meta-val" id="placardYear">Year</span>
+                  <span class="placard-meta-key">Culture</span>
+                  <span class="placard-meta-val" id="placardCulture">Culture</span>
+                  <span class="placard-meta-key">Medium</span>
+                  <span class="placard-meta-val" id="placardMedium">Medium</span>
+                  <span class="placard-meta-key">Department</span>
+                  <span class="placard-meta-val" id="placardCategory">Category</span>
+                </div>
+                <div class="placard-footer">
+                  <span id="placardAccession">CAT. NO. 43782</span>
+                  <a id="placardMetLink" class="met-link" href="https://www.metmuseum.org/art/collection" target="_blank" rel="noopener noreferrer">View at The Met &rarr;</a>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <!-- Action Bar -->
+          <div class="action-bar">
+            <div class="action-group">
+              <button type="button" class="btn-primary" id="downloadPlacardBtn">Download Placard</button>
+              <button type="button" class="btn-secondary" id="walkGalleryBtn">Walk the Gallery</button>
+            </div>
+            <div class="action-group">
+              <button type="button" class="btn-ghost" id="newPhotoBtn">New Photo</button>
+            </div>
+          </div>
+
+          <!-- Curator's Filter & Runners-Up Filmstrip -->
+          <div class="curator-section">
+            <div class="curator-header">
+              <h3 class="section-label">Curator's Filter &amp; Runners-Up</h3>
+              <div class="filter-pills" id="filterPills" role="group" aria-label="Filter matches by department">
+                <!-- Pills populated by JS -->
+              </div>
+            </div>
+            <div class="filmstrip-grid" id="filmstripGrid">
+              <!-- Runners-up #2 through #6 populated by JS -->
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ABOUT / PRIVACY MODAL -->
+  <div class="modal-backdrop" id="aboutModal" role="dialog" aria-modal="true" aria-labelledby="aboutModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h2 class="modal-title" id="aboutModalTitle">About Placard</h2>
+        <button type="button" class="btn-ghost" id="closeModalBtn">Close</button>
+      </div>
+      <div class="modal-body">
+        <p>
+          <strong>Placard</strong> pairs your photographs or written descriptions with public-domain works from
+          <strong>The Metropolitan Museum of Art Open Access</strong> collection.
+        </p>
+        <p>
+          Your images never leave your device. Embedding and nearest-neighbor search run entirely in your browser
+          with zero server uploads and zero tracking.
+        </p>
+        <ul class="arch-list">
+          <li><span>Vision / Text Encoder</span><strong>CLIP / SigLIP via Transformers.js</strong></li>
+          <li><span>Vector Index</span><strong>int8 Quantized Binary Matrix (~5 MB)</strong></li>
+          <li><span>Collection Source</span><strong>The Met Open Access (CC0)</strong></li>
+          <li><span>Privacy Model</span><strong>100% Client-Side Execution</strong></li>
+        </ul>
+        <p>
+          This interactive mockup uses procedurally rendered museum artworks so it operates reliably offline while
+          demonstrating the complete diptych reveal, Curator's filters, gallery walk, and 4:5 PNG placard export.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- INLINE STATUS TOAST -->
+  <div class="status-toast" id="statusToast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ======================================================================
+         1. PROCEDURAL PAINTERLY CANVAS ARTWORK GENERATOR
+         Generates distinct, museum-grade offline artworks & sample photos.
+         ====================================================================== */
+      function seededRandom(seed) {
+        let s = seed % 2147483647;
+        if (s <= 0) s += 2147483646;
+        return function () {
+          s = (s * 16807) % 2147483647;
+          return (s - 1) / 2147483646;
+        };
+      }
+
+      function addCanvasGrain(ctx, w, h, rand, alpha) {
+        ctx.save();
+        for (let i = 0; i < 2400; i++) {
+          const x = rand() * w;
+          const y = rand() * h;
+          const sz = rand() * 1.8 + 0.4;
+          ctx.fillStyle = rand() > 0.5 ? `rgba(255,250,240,${alpha})` : `rgba(28,25,20,${alpha})`;
+          ctx.fillRect(x, y, sz, sz);
+        }
+        // Subtle vignette
+        const vg = ctx.createRadialGradient(w * 0.5, h * 0.48, w * 0.2, w * 0.5, h * 0.5, w * 0.8);
+        vg.addColorStop(0, 'rgba(0,0,0,0)');
+        vg.addColorStop(1, 'rgba(20,18,15,0.28)');
+        ctx.fillStyle = vg;
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+      }
+
+      function renderArtworkCanvas(spec, width, height) {
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        const rand = seededRandom(spec.seed);
+        const p = spec.palette;
+
+        // Base atmospheric gradient
+        const bgGrad = ctx.createLinearGradient(0, 0, width * 0.3, height);
+        bgGrad.addColorStop(0, p[0]);
+        bgGrad.addColorStop(0.55, p[1]);
+        bgGrad.addColorStop(1, p[2]);
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, width, height);
+
+        if (spec.style === 'chiaroscuro_portrait') {
+          // Soft studio backdrop glow
+          const glow = ctx.createRadialGradient(width * 0.48, height * 0.38, 10, width * 0.48, height * 0.4, width * 0.55);
+          glow.addColorStop(0, p[3]);
+          glow.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = glow;
+          ctx.globalAlpha = 0.45;
+          ctx.fillRect(0, 0, width, height);
+          ctx.globalAlpha = 1;
+
+          // Shoulders / draped cloak
+          ctx.fillStyle = p[0];
+          ctx.beginPath();
+          ctx.ellipse(width * 0.5, height * 0.92, width * 0.42, height * 0.32, 0, Math.PI, Math.PI * 2);
+          ctx.fill();
+
+          // Collar accent
+          ctx.fillStyle = p[4];
+          ctx.beginPath();
+          ctx.ellipse(width * 0.5, height * 0.64, width * 0.14, height * 0.05, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Head & neck
+          ctx.fillStyle = p[3];
+          ctx.beginPath();
+          ctx.ellipse(width * 0.5, height * 0.43, width * 0.16, height * 0.19, -0.05, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Chiaroscuro shadow side of face
+          ctx.fillStyle = 'rgba(20,16,12,0.34)';
+          ctx.beginPath();
+          ctx.ellipse(width * 0.56, height * 0.44, width * 0.11, height * 0.17, 0.08, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Painterly brushstrokes
+          for (let i = 0; i < 65; i++) {
+            ctx.fillStyle = p[Math.floor(rand() * p.length)];
+            ctx.globalAlpha = 0.08 + rand() * 0.12;
+            ctx.beginPath();
+            ctx.ellipse(rand() * width, rand() * height, 18 + rand() * 40, 4 + rand() * 10, rand() * Math.PI, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        } else if (spec.style === 'nocturne_rain') {
+          // Horizon & misty street
+          ctx.fillStyle = p[1];
+          ctx.fillRect(0, height * 0.58, width, height * 0.42);
+
+          // Distant lantern reflections
+          for (let i = 0; i < 7; i++) {
+            const lx = width * (0.15 + i * 0.12);
+            const ly = height * (0.54 + (rand() - 0.5) * 0.05);
+            const lg = ctx.createRadialGradient(lx, ly, 2, lx, ly, 36);
+            lg.addColorStop(0, p[4]);
+            lg.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = lg;
+            ctx.fillRect(lx - 40, ly - 40, 80, 140);
+          }
+
+          // Vertical rain streaks
+          ctx.strokeStyle = p[3];
+          for (let i = 0; i < 140; i++) {
+            ctx.globalAlpha = 0.08 + rand() * 0.18;
+            ctx.lineWidth = rand() * 1.2 + 0.4;
+            const rx = rand() * width;
+            const ry = rand() * height;
+            ctx.beginPath();
+            ctx.moveTo(rx, ry);
+            ctx.lineTo(rx - 4, ry + 26 + rand() * 34);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+        } else if (spec.style === 'still_life') {
+          // Table plane
+          ctx.fillStyle = p[1];
+          ctx.fillRect(0, height * 0.66, width, height * 0.34);
+
+          // Ceramic vessel
+          ctx.fillStyle = p[3];
+          ctx.beginPath();
+          ctx.ellipse(width * 0.44, height * 0.58, width * 0.17, height * 0.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillRect(width * 0.39, height * 0.32, width * 0.1, height * 0.14);
+
+          // Highlight on vessel
+          ctx.fillStyle = p[4];
+          ctx.globalAlpha = 0.55;
+          ctx.beginPath();
+          ctx.ellipse(width * 0.38, height * 0.53, width * 0.04, height * 0.11, -0.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+
+          // Fruit / cup beside it
+          ctx.fillStyle = p[2];
+          ctx.beginPath();
+          ctx.arc(width * 0.66, height * 0.69, width * 0.09, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = p[4];
+          ctx.beginPath();
+          ctx.arc(width * 0.63, height * 0.66, width * 0.025, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (spec.style === 'marble_bust') {
+          // Gallery niche
+          ctx.fillStyle = p[1];
+          ctx.beginPath();
+          ctx.arc(width * 0.5, height * 0.44, width * 0.36, Math.PI, 0);
+          ctx.lineTo(width * 0.86, height);
+          ctx.lineTo(width * 0.14, height);
+          ctx.closePath();
+          ctx.fill();
+
+          // Plinth
+          ctx.fillStyle = p[2];
+          ctx.fillRect(width * 0.34, height * 0.78, width * 0.32, height * 0.18);
+
+          // Marble torso & head
+          ctx.fillStyle = p[4];
+          ctx.beginPath();
+          ctx.ellipse(width * 0.5, height * 0.68, width * 0.22, height * 0.14, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(width * 0.5, height * 0.42, width * 0.14, height * 0.18, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Sculpted shadow
+          ctx.fillStyle = 'rgba(40,36,32,0.22)';
+          ctx.beginPath();
+          ctx.ellipse(width * 0.55, height * 0.43, width * 0.09, height * 0.16, 0.1, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (spec.style === 'feline_study') {
+          // Warm cushion
+          ctx.fillStyle = p[2];
+          ctx.beginPath();
+          ctx.ellipse(width * 0.5, height * 0.78, width * 0.44, height * 0.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Curled body
+          ctx.fillStyle = p[3];
+          ctx.beginPath();
+          ctx.ellipse(width * 0.52, height * 0.62, width * 0.26, height * 0.18, -0.1, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Head & ears
+          ctx.beginPath();
+          ctx.arc(width * 0.38, height * 0.45, width * 0.13, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(width * 0.27, height * 0.4);
+          ctx.lineTo(width * 0.3, height * 0.27);
+          ctx.lineTo(width * 0.37, height * 0.35);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(width * 0.41, height * 0.35);
+          ctx.lineTo(width * 0.48, height * 0.28);
+          ctx.lineTo(width * 0.49, height * 0.41);
+          ctx.fill();
+
+          // Tabby stripes
+          ctx.strokeStyle = p[0];
+          ctx.lineWidth = 5;
+          ctx.globalAlpha = 0.45;
+          for (let i = 0; i < 6; i++) {
+            ctx.beginPath();
+            ctx.arc(width * 0.52, height * 0.62, width * (0.1 + i * 0.03), -0.6, 0.7);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+        } else if (spec.style === 'ancient_vessel') {
+          // Terracotta amphora silhouette
+          ctx.fillStyle = p[2];
+          ctx.beginPath();
+          ctx.ellipse(width * 0.5, height * 0.56, width * 0.25, height * 0.28, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillRect(width * 0.42, height * 0.2, width * 0.16, height * 0.15);
+          ctx.fillRect(width * 0.37, height * 0.17, width * 0.26, height * 0.04);
+
+          // Decorative geometric frieze band
+          ctx.fillStyle = p[0];
+          ctx.fillRect(width * 0.26, height * 0.48, width * 0.48, height * 0.09);
+          ctx.strokeStyle = p[4];
+          ctx.lineWidth = 2;
+          for (let x = width * 0.28; x < width * 0.7; x += 22) {
+            ctx.strokeRect(x, height * 0.5, 14, height * 0.05);
+          }
+        } else if (spec.style === 'armor_helm') {
+          // Etched steel silhouette
+          ctx.fillStyle = p[2];
+          ctx.beginPath();
+          ctx.arc(width * 0.5, height * 0.44, width * 0.24, Math.PI, 0);
+          ctx.lineTo(width * 0.72, height * 0.74);
+          ctx.lineTo(width * 0.5, height * 0.84);
+          ctx.lineTo(width * 0.28, height * 0.74);
+          ctx.closePath();
+          ctx.fill();
+
+          // Metallic specular ridge
+          const metal = ctx.createLinearGradient(width * 0.3, 0, width * 0.7, 0);
+          metal.addColorStop(0, 'rgba(255,255,255,0)');
+          metal.addColorStop(0.5, p[4]);
+          metal.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = metal;
+          ctx.globalAlpha = 0.55;
+          ctx.fillRect(width * 0.45, height * 0.2, width * 0.1, height * 0.62);
+          ctx.globalAlpha = 1;
+
+          // Visor slit
+          ctx.fillStyle = p[0];
+          ctx.fillRect(width * 0.34, height * 0.49, width * 0.32, height * 0.025);
+        } else if (spec.style === 'silver_gelatin') {
+          // Architectural high-contrast monochrome photograph
+          ctx.fillStyle = p[1];
+          ctx.fillRect(0, 0, width * 0.42, height);
+          ctx.fillStyle = p[4];
+          ctx.beginPath();
+          ctx.moveTo(width * 0.42, 0);
+          ctx.lineTo(width, height * 0.22);
+          ctx.lineTo(width, height);
+          ctx.lineTo(width * 0.42, height);
+          ctx.closePath();
+          ctx.fill();
+
+          // Dramatic diagonal shadow
+          ctx.fillStyle = p[0];
+          ctx.globalAlpha = 0.72;
+          ctx.beginPath();
+          ctx.moveTo(0, height * 0.62);
+          ctx.lineTo(width, height * 0.34);
+          ctx.lineTo(width, height);
+          ctx.lineTo(0, height);
+          ctx.closePath();
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        } else {
+          // Impressionist landscape / coastal study
+          ctx.fillStyle = p[2];
+          ctx.fillRect(0, height * 0.56, width, height * 0.44);
+          for (let i = 0; i < 120; i++) {
+            ctx.fillStyle = p[Math.floor(rand() * p.length)];
+            ctx.globalAlpha = 0.25 + rand() * 0.35;
+            ctx.fillRect(rand() * width - 20, rand() * height, 24 + rand() * 44, 5 + rand() * 10);
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        addCanvasGrain(ctx, width, height, rand, 0.06);
+        return canvas.toDataURL('image/png');
+      }
+
+      /* ======================================================================
+         2. CURATED MOCK MET COLLECTION (12+ ARTWORKS ACROSS ALL DEPARTMENTS)
+         ====================================================================== */
+      const MET_COLLECTION = [
+        {
+          id: '43782',
+          title: 'Nocturne in Slate and Amber',
+          artist: 'James McNeill Whistler (circle of)',
+          year: '1878',
+          culture: 'American',
+          medium: 'Oil on canvas',
+          category: 'Paintings',
+          style: 'nocturne_rain',
+          seed: 101,
+          palette: ['#1E242B', '#2F3B47', '#536270', '#B5A88F', '#D9A760'],
+          tags: ['moody', 'rainy', 'night', 'blue', 'street', 'window', 'lantern', 'slate']
+        },
+        {
+          id: '43652',
+          title: 'Still Life with Earthenware Jug and Quince',
+          artist: 'Willem Kalf (follower of)',
+          year: '1664',
+          culture: 'Dutch',
+          medium: 'Oil on oak panel',
+          category: 'Paintings',
+          style: 'still_life',
+          seed: 202,
+          palette: ['#241A14', '#4A3123', '#8C5230', '#C99B6D', '#E8D5B5'],
+          tags: ['warm', 'espresso', 'coffee', 'amber', 'still life', 'ceramic', 'morning', 'brown']
+        },
+        {
+          id: '43713',
+          title: 'Portrait of a Young Scholar in Fur',
+          artist: 'Rembrandt van Rijn (workshop)',
+          year: '1655',
+          culture: 'Dutch',
+          medium: 'Oil on canvas',
+          category: 'Paintings',
+          style: 'chiaroscuro_portrait',
+          seed: 303,
+          palette: ['#1F1916', '#463327', '#7A543E', '#C79E7B', '#EAE0CE'],
+          tags: ['portrait', 'face', 'study', 'selfie', 'warm', 'shadow', 'chiaroscuro']
+        },
+        {
+          id: '43891',
+          title: 'Sleeping Tabby on a Terracotta Cushion',
+          artist: 'Henriette Ronner-Knip',
+          year: '1889',
+          culture: 'Dutch-Belgian',
+          medium: 'Oil on mahogany panel',
+          category: 'Paintings',
+          style: 'feline_study',
+          seed: 404,
+          palette: ['#2E231C', '#6B4935', '#9E583E', '#C99E76', '#E8DAC6'],
+          tags: ['cat', 'tabby', 'pet', 'warm', 'terracotta', 'animal', 'cozy']
+        },
+        {
+          id: '20471',
+          title: 'Bust of a Roman Philosopher',
+          artist: 'Unknown Roman Sculptor',
+          year: 'ca. 160–180 CE',
+          culture: 'Roman',
+          medium: 'Pentelic marble',
+          category: 'Sculpture',
+          style: 'marble_bust',
+          seed: 505,
+          palette: ['#3A3733', '#6E6961', '#A69F95', '#CFC9BF', '#ECE8E0'],
+          tags: ['portrait', 'marble', 'quiet', 'bust', 'sculpture', 'white', 'stone', 'study']
+        },
+        {
+          id: '20918',
+          title: 'Seated Bastet in Patinated Bronze',
+          artist: 'Late Period Workshop',
+          year: '664–332 BCE',
+          culture: 'Egyptian',
+          medium: 'Cast bronze with gold inlay',
+          category: 'Sculpture',
+          style: 'feline_study',
+          seed: 606,
+          palette: ['#1F2622', '#3A4A42', '#6B7A6E', '#A89B74', '#D9C89E'],
+          tags: ['cat', 'tabby', 'bronze', 'ancient', 'sculpture', 'feline']
+        },
+        {
+          id: '28311',
+          title: 'Rain on Fifth Avenue, Dusk',
+          artist: 'Alfred Stieglitz (manner of)',
+          year: '1907',
+          culture: 'American',
+          medium: 'Photogravure on Japanese tissue',
+          category: 'Photography',
+          style: 'nocturne_rain',
+          seed: 707,
+          palette: ['#1C1B19', '#3D3B38', '#6B6761', '#A8A39A', '#DFDBD2'],
+          tags: ['rainy', 'window', 'moody', 'night', 'monochrome', 'street', 'photo']
+        },
+        {
+          id: '28644',
+          title: 'Architectural Shadow Study, Sunlit Stair',
+          artist: 'Charles Sheeler (circle of)',
+          year: '1929',
+          culture: 'American',
+          medium: 'Gelatin silver print',
+          category: 'Photography',
+          style: 'silver_gelatin',
+          seed: 808,
+          palette: ['#181817', '#42403D', '#75726C', '#B8B4AC', '#EDEAE4'],
+          tags: ['shadow', 'monochrome', 'minimal', 'architecture', 'quiet', 'contrast']
+        },
+        {
+          id: '25492',
+          title: 'Attic Red-Figure Terracotta Amphora',
+          artist: 'Attributed to the Berlin Painter',
+          year: 'ca. 490 BCE',
+          culture: 'Greek, Attic',
+          medium: 'Terracotta',
+          category: 'Ancient',
+          style: 'ancient_vessel',
+          seed: 909,
+          palette: ['#1C1917', '#4A2B20', '#9E4735', '#C97B55', '#E6C9A8'],
+          tags: ['ancient', 'terracotta', 'ceramic', 'warm', 'espresso', 'vessel', 'pottery']
+        },
+        {
+          id: '25104',
+          title: 'Faience Cup with Lotus Petals',
+          artist: 'New Kingdom Artisan',
+          year: 'ca. 1390–1352 BCE',
+          culture: 'Egyptian',
+          medium: 'Glazed faience',
+          category: 'Ancient',
+          style: 'still_life',
+          seed: 1010,
+          palette: ['#1F3338', '#335B63', '#5C8C94', '#A6C2C4', '#E4E2D8'],
+          tags: ['ancient', 'blue', 'cup', 'vessel', 'ceramic', 'rainy', 'cool']
+        },
+        {
+          id: '22981',
+          title: 'Parade Burgonet with Etched Scrolls',
+          artist: 'Filippo Negroli (workshop)',
+          year: 'ca. 1545',
+          culture: 'Italian, Milan',
+          medium: 'Steel, gold, and leather lining',
+          category: 'Armor & Objects',
+          style: 'armor_helm',
+          seed: 1111,
+          palette: ['#222326', '#46494F', '#7B7F87', '#B5B8BD', '#E2DFD5'],
+          tags: ['armor', 'steel', 'ceremonial', 'etched', 'metal', 'helmet', 'portrait']
+        },
+        {
+          id: '23415',
+          title: 'Gilded Brass Astrolabe',
+          artist: 'Muhammad ibn Ahmad al-Battuti',
+          year: '1728',
+          culture: 'Moroccan',
+          medium: 'Engraved brass',
+          category: 'Armor & Objects',
+          style: 'still_life',
+          seed: 1212,
+          palette: ['#2B2114', '#5C4524', '#94743B', '#C7A663', '#E8D8B0'],
+          tags: ['gold', 'brass', 'warm', 'amber', 'object', 'espresso', 'morning']
+        },
+        {
+          id: '43990',
+          title: 'Evening Mist over the Estuary',
+          artist: 'Claude Monet (follower of)',
+          year: '1884',
+          culture: 'French',
+          medium: 'Oil on canvas',
+          category: 'Paintings',
+          style: 'landscape',
+          seed: 1313,
+          palette: ['#2E3942', '#526573', '#8496A1', '#C2B8AD', '#E8DFD3'],
+          tags: ['mist', 'rainy', 'landscape', 'calm', 'blue', 'evening', 'window']
+        }
+      ];
+
+      /* ======================================================================
+         3. SAMPLE PHOTOGRAPHS FOR 1-CLICK TRY-IT STRIP
+         ====================================================================== */
+      const SAMPLES = [
+        {
+          id: 'tabby',
+          label: 'Tabby Cat',
+          meta: 'Warm · Fur · Cushion',
+          style: 'feline_study',
+          seed: 44,
+          palette: ['#33261E', '#704C36', '#A65F43', '#CCA37A', '#EAE0D0'],
+          tags: ['cat', 'tabby', 'warm', 'terracotta', 'feline']
+        },
+        {
+          id: 'rainy',
+          label: 'Rainy Window',
+          meta: 'Slate · Dusk · Glass',
+          style: 'nocturne_rain',
+          seed: 55,
+          palette: ['#1C2229', '#313F4D', '#586978', '#B8AC96', '#DBA963'],
+          tags: ['rainy', 'window', 'moody', 'night', 'blue', 'mist']
+        },
+        {
+          id: 'espresso',
+          label: 'Morning Espresso',
+          meta: 'Amber · Ceramic · Table',
+          style: 'still_life',
+          seed: 66,
+          palette: ['#261B15', '#4D3324', '#8F5634', '#CC9F72', '#EBE0CE'],
+          tags: ['espresso', 'morning', 'warm', 'amber', 'ceramic', 'still life']
+        },
+        {
+          id: 'portrait',
+          label: 'Portrait Study',
+          meta: 'Chiaroscuro · Studio',
+          style: 'chiaroscuro_portrait',
+          seed: 77,
+          palette: ['#211B18', '#4A362A', '#805942', '#CCA380', '#EDE3D2'],
+          tags: ['portrait', 'study', 'face', 'shadow', 'marble', 'chiaroscuro']
+        }
+      ];
+
+      const CATEGORIES = ['All', 'Paintings', 'Sculpture', 'Photography', 'Ancient', 'Armor & Objects'];
+
+      /* ======================================================================
+         4. APPLICATION STATE
+         ====================================================================== */
+      const state = {
+        mode: 'upload', // 'upload' | 'vibe'
+        queryType: 'image', // 'image' | 'vibe' | 'artwork'
+        queryImage: null,
+        queryLabel: 'YOUR PHOTOGRAPH',
+        queryMeta: 'LOCAL INPUT',
+        queryVibeText: '',
+        activeCategory: 'All',
+        rankedMatches: [],
+        activeMatch: null
+      };
+
+      /* ======================================================================
+         5. DOM REFERENCES
+         ====================================================================== */
+      const views = {
+        landing: document.getElementById('landingView'),
+        scanning: document.getElementById('scanningView'),
+        reveal: document.getElementById('revealView')
+      };
+
+      const logoBtn = document.getElementById('logoBtn');
+      const aboutBtn = document.getElementById('aboutBtn');
+      const aboutModal = document.getElementById('aboutModal');
+      const closeModalBtn = document.getElementById('closeModalBtn');
+
+      const dropFrame = document.getElementById('dropFrame');
+      const dropZone = document.getElementById('dropZone');
+      const fileInput = document.getElementById('fileInput');
+      const vibePanel = document.getElementById('vibePanel');
+      const vibeForm = document.getElementById('vibeForm');
+      const vibeInput = document.getElementById('vibeInput');
+      const modeUploadBtn = document.getElementById('modeUploadBtn');
+      const modeVibeBtn = document.getElementById('modeVibeBtn');
+      const sampleGrid = document.getElementById('sampleGrid');
+
+      const leftKickerLabel = document.getElementById('leftKickerLabel');
+      const leftKickerMeta = document.getElementById('leftKickerMeta');
+      const queryFrameContent = document.getElementById('queryFrameContent');
+      const matchScoreLabel = document.getElementById('matchScoreLabel');
+      const matchedArtImg = document.getElementById('matchedArtImg');
+      const placardTitle = document.getElementById('placardTitle');
+      const placardArtist = document.getElementById('placardArtist');
+      const placardYear = document.getElementById('placardYear');
+      const placardCulture = document.getElementById('placardCulture');
+      const placardMedium = document.getElementById('placardMedium');
+      const placardCategory = document.getElementById('placardCategory');
+      const placardAccession = document.getElementById('placardAccession');
+      const placardMetLink = document.getElementById('placardMetLink');
+      const harmonyStrip = document.getElementById('harmonyStrip');
+      const harmonyCodes = document.getElementById('harmonyCodes');
+      const filterPills = document.getElementById('filterPills');
+      const filmstripGrid = document.getElementById('filmstripGrid');
+
+      const downloadPlacardBtn = document.getElementById('downloadPlacardBtn');
+      const walkGalleryBtn = document.getElementById('walkGalleryBtn');
+      const newPhotoBtn = document.getElementById('newPhotoBtn');
+      const statusToast = document.getElementById('statusToast');
+
+      /* ======================================================================
+         6. HELPER FUNCTIONS: COLOR DISTANCE & SIMULATED EMBEDDING RANKING
+         ====================================================================== */
+      function hexToRgb(hex) {
+        const clean = hex.replace('#', '');
+        return [
+          parseInt(clean.substring(0, 2), 16),
+          parseInt(clean.substring(2, 4), 16),
+          parseInt(clean.substring(4, 6), 16)
+        ];
+      }
+
+      function paletteDistance(palA, palB) {
+        let total = 0;
+        const len = Math.min(palA.length, palB.length);
+        for (let i = 0; i < len; i++) {
+          const a = hexToRgb(palA[i]);
+          const b = hexToRgb(palB[i]);
+          total += Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2);
+        }
+        return total / len;
+      }
+
+      function extractPaletteFromDataUrl(dataUrl) {
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.onload = function () {
+            const c = document.createElement('canvas');
+            c.width = 25;
+            c.height = 25;
+            const ctx = c.getContext('2d');
+            ctx.drawImage(img, 0, 0, 25, 25);
+            const data = ctx.getImageData(0, 0, 25, 25).data;
+            const samples = [
+              [5, 5], [12, 8], [19, 12], [8, 18], [18, 20]
+            ];
+            const palette = samples.map(([x, y]) => {
+              const idx = (y * 25 + x) * 4;
+              const toHex = (n) => n.toString(16).padStart(2, '0');
+              return `#${toHex(data[idx])}${toHex(data[idx + 1])}${toHex(data[idx + 2])}`.toUpperCase();
+            });
+            resolve(palette);
+          };
+          img.onerror = function () {
+            resolve(['#2A2420', '#5A4A3E', '#8C7A68', '#C4B5A0', '#EAE3D5']);
+          };
+          img.src = dataUrl;
+        });
+      }
+
+      function rankCollection({ tags = [], palette = null, excludeId = null }) {
+        const lowerTags = tags.map((t) => t.toLowerCase());
+        return MET_COLLECTION
+          .filter((item) => item.id !== excludeId)
+          .map((item) => {
+            let score = 74;
+            // Tag overlap boost
+            lowerTags.forEach((t) => {
+              item.tags.forEach((it) => {
+                if (it.includes(t) || t.includes(it)) score += 6.5;
+              });
+              if (item.title.toLowerCase().includes(t) || item.medium.toLowerCase().includes(t)) {
+                score += 4;
+              }
+            });
+            // Color palette proximity boost
+            if (palette) {
+              const dist = paletteDistance(palette, item.palette);
+              score += Math.max(0, 22 - dist * 0.11);
+            }
+            const clamped = Math.min(97, Math.max(71, Math.round(score)));
+            return { ...item, matchScore: clamped };
+          })
+          .sort((a, b) => b.matchScore - a.matchScore);
+      }
+
+      function showToast(msg) {
+        statusToast.textContent = msg;
+        statusToast.classList.add('show');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => {
+          statusToast.classList.remove('show');
+        }, 2400);
+      }
+
+      function setView(name) {
+        Object.keys(views).forEach((k) => {
+          views[k].classList.toggle('active', k === name);
+        });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      /* ======================================================================
+         7. RENDERING LOGIC
+         ====================================================================== */
+      function renderSamples() {
+        sampleGrid.innerHTML = '';
+        SAMPLES.forEach((sample) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'polaroid-card';
+          btn.innerHTML = `
+            <img class="polaroid-img" src="${sample.imageUrl}" alt="${sample.label}" />
+            <span class="polaroid-label">${sample.label}</span>
+            <span class="polaroid-meta">${sample.meta}</span>
+          `;
+          btn.addEventListener('click', () => {
+            runSearch({
+              queryType: 'image',
+              queryImage: sample.imageUrl,
+              queryLabel: 'SAMPLE PHOTOGRAPH',
+              queryMeta: sample.label.toUpperCase(),
+              tags: sample.tags,
+              palette: sample.palette
+            });
+          });
+          sampleGrid.appendChild(btn);
+        });
+      }
+
+      function renderFilterPills() {
+        filterPills.innerHTML = '';
+        CATEGORIES.forEach((cat) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'filter-pill' + (state.activeCategory === cat ? ' active' : '');
+          btn.textContent = cat;
+          btn.addEventListener('click', () => {
+            state.activeCategory = cat;
+            renderFilterPills();
+            const filtered = getFilteredMatches();
+            if (filtered.length > 0) {
+              state.activeMatch = filtered[0];
+              renderActiveMatch();
+              renderFilmstrip(filtered);
+            }
+          });
+          filterPills.appendChild(btn);
+        });
+      }
+
+      function getFilteredMatches() {
+        if (state.activeCategory === 'All') return state.rankedMatches;
+        return state.rankedMatches.filter((m) => m.category === state.activeCategory);
+      }
+
+      function renderQueryFrame() {
+        leftKickerLabel.textContent = state.queryLabel;
+        leftKickerMeta.textContent = state.queryMeta;
+        queryFrameContent.innerHTML = '';
+
+        if (state.queryType === 'vibe') {
+          const div = document.createElement('div');
+          div.className = 'vibe-query-card';
+          div.innerHTML = `
+            <p class="vibe-query-quote">&ldquo;${state.queryVibeText}&rdquo;</p>
+            <span class="vibe-query-tag">Text-to-Art Vector Query</span>
+          `;
+          queryFrameContent.appendChild(div);
+        } else {
+          const img = document.createElement('img');
+          img.src = state.queryImage;
+          img.alt = state.queryMeta;
+          queryFrameContent.appendChild(img);
+        }
+      }
+
+      function renderActiveMatch() {
+        const art = state.activeMatch;
+        if (!art) return;
+
+        matchScoreLabel.textContent = `${art.matchScore}% MATCH`;
+        matchedArtImg.src = art.imageUrl;
+        matchedArtImg.alt = `${art.title} by ${art.artist}`;
+
+        placardTitle.textContent = art.title;
+        placardArtist.textContent = art.artist;
+        placardYear.textContent = art.year;
+        placardCulture.textContent = art.culture;
+        placardMedium.textContent = art.medium;
+        placardCategory.textContent = art.category;
+        placardAccession.textContent = `CAT. NO. ${art.id}`;
+        placardMetLink.href = `https://www.metmuseum.org/art/collection/search/${art.id}`;
+
+        // Color Harmony Strip
+        harmonyStrip.innerHTML = '';
+        harmonyCodes.innerHTML = '';
+        art.palette.forEach((hex) => {
+          const swatch = document.createElement('div');
+          swatch.className = 'harmony-swatch';
+          swatch.style.backgroundColor = hex;
+          swatch.title = hex;
+          harmonyStrip.appendChild(swatch);
+
+          const code = document.createElement('span');
+          code.textContent = hex;
+          harmonyCodes.appendChild(code);
+        });
+      }
+
+      function renderFilmstrip(matches) {
+        filmstripGrid.innerHTML = '';
+        // Show up to 5 runners-up (or all available in a filtered department)
+        const list = matches.slice(0, 6);
+        const displayList = list.length > 1 ? list.slice(1, 6) : list;
+
+        displayList.forEach((art, idx) => {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'runner-card' + (state.activeMatch && state.activeMatch.id === art.id ? ' active' : '');
+          card.innerHTML = `
+            <img class="runner-img" src="${art.imageUrl}" alt="${art.title}" />
+            <div class="runner-top">
+              <span>#${idx + 2}</span>
+              <span class="runner-score">${art.matchScore}%</span>
+            </div>
+            <div class="runner-title">${art.title}</div>
+          `;
+          card.addEventListener('click', () => {
+            state.activeMatch = art;
+            renderActiveMatch();
+            renderFilmstrip(matches);
+          });
+          filmstripGrid.appendChild(card);
+        });
+      }
+
+      /* ======================================================================
+         8. SEARCH FLOW & GALLERY WALK
+         ====================================================================== */
+      function runSearch({ queryType, queryImage = null, queryLabel, queryMeta, queryVibeText = '', tags = [], palette = null, excludeId = null }) {
+        state.queryType = queryType;
+        state.queryImage = queryImage;
+        state.queryLabel = queryLabel;
+        state.queryMeta = queryMeta;
+        state.queryVibeText = queryVibeText;
+        state.activeCategory = 'All';
+
+        setView('scanning');
+
+        setTimeout(() => {
+          state.rankedMatches = rankCollection({ tags, palette, excludeId });
+          state.activeMatch = state.rankedMatches[0];
+          renderQueryFrame();
+          renderFilterPills();
+          renderActiveMatch();
+          renderFilmstrip(state.rankedMatches);
+          setView('reveal');
+        }, 650);
+      }
+
+      /* ======================================================================
+         9. HTML5 CANVAS 4:5 MUSEUM PLACARD PNG DOWNLOAD
+         ====================================================================== */
+      function downloadPlacardPng() {
+        const art = state.activeMatch;
+        if (!art) return;
+
+        const W = 1200;
+        const H = 1500;
+        const canvas = document.createElement('canvas');
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext('2d');
+
+        // Museum plaster background
+        ctx.fillStyle = '#F6F4EF';
+        ctx.fillRect(0, 0, W, H);
+
+        // Outer hairline border
+        ctx.strokeStyle = '#E5E0D8';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(36, 36, W - 72, H - 72);
+
+        // Top header
+        ctx.fillStyle = '#1C1B19';
+        ctx.font = '500 22px "IBM Plex Mono", monospace';
+        ctx.fillText('PLACARD', 72, 92);
+
+        ctx.fillStyle = '#9E4735';
+        ctx.textAlign = 'right';
+        ctx.fillText(`${art.matchScore}% MATCH · THE MET OPEN ACCESS`, W - 72, 92);
+        ctx.textAlign = 'left';
+
+        const loadImg = (src) => new Promise((resolve) => {
+          if (!src) return resolve(null);
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => resolve(null);
+          img.src = src;
+        });
+
+        Promise.all([loadImg(state.queryImage), loadImg(art.imageUrl)]).then(([qImg, mImg]) => {
+          const frameY = 140;
+          const frameW = 500;
+          const frameH = 620;
+          const leftX = 72;
+          const rightX = W - 72 - frameW;
+
+          // Draw matted frames
+          [leftX, rightX].forEach((x) => {
+            ctx.fillStyle = '#FCFBF8';
+            ctx.fillRect(x, frameY, frameW, frameH);
+            ctx.strokeStyle = '#E5E0D8';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x, frameY, frameW, frameH);
+          });
+
+          // Left image or vibe text
+          if (qImg && state.queryType !== 'vibe') {
+            ctx.drawImage(qImg, leftX + 24, frameY + 24, frameW - 48, frameH - 48);
+          } else {
+            ctx.fillStyle = '#F6F4EF';
+            ctx.fillRect(leftX + 24, frameY + 24, frameW - 48, frameH - 48);
+            ctx.fillStyle = '#1C1B19';
+            ctx.font = 'italic 38px "Instrument Serif", Georgia, serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`"${state.queryVibeText}"`, leftX + frameW / 2, frameY + frameH / 2);
+            ctx.textAlign = 'left';
+          }
+
+          // Right matched artwork
+          if (mImg) {
+            ctx.drawImage(mImg, rightX + 24, frameY + 24, frameW - 48, frameH - 48);
+          }
+
+          // Color Harmony Strip
+          const stripY = 810;
+          const stripW = W - 144;
+          const swW = stripW / 5;
+          art.palette.forEach((hex, i) => {
+            ctx.fillStyle = hex;
+            ctx.fillRect(72 + i * swW, stripY, swW, 38);
+          });
+          ctx.strokeStyle = '#E5E0D8';
+          ctx.strokeRect(72, stripY, stripW, 38);
+
+          // Museum Wall Placard Box
+          const pY = 890;
+          const pH = 490;
+          ctx.fillStyle = '#FCFBF8';
+          ctx.fillRect(72, pY, stripW, pH);
+          ctx.strokeStyle = '#E5E0D8';
+          ctx.strokeRect(72, pY, stripW, pH);
+
+          ctx.fillStyle = '#1C1B19';
+          ctx.font = 'italic 58px "Instrument Serif", Georgia, serif';
+          ctx.fillText(art.title, 112, pY + 96);
+
+          ctx.font = '500 26px "IBM Plex Mono", monospace';
+          ctx.fillText(art.artist, 112, pY + 150);
+
+          ctx.strokeStyle = '#E5E0D8';
+          ctx.beginPath();
+          ctx.moveTo(112, pY + 188);
+          ctx.lineTo(W - 112, pY + 188);
+          ctx.stroke();
+
+          ctx.font = '400 22px "IBM Plex Mono", monospace';
+          const metaRows = [
+            ['DATE', art.year],
+            ['CULTURE', art.culture],
+            ['MEDIUM', art.medium],
+            ['CATALOGUE', `MET NO. ${art.id}`]
+          ];
+          metaRows.forEach(([k, v], idx) => {
+            const ry = pY + 240 + idx * 46;
+            ctx.fillStyle = '#6E6A63';
+            ctx.fillText(k, 112, ry);
+            ctx.fillStyle = '#1C1B19';
+            ctx.fillText(v, 300, ry);
+          });
+
+          ctx.fillStyle = '#6E6A63';
+          ctx.font = '400 18px "IBM Plex Mono", monospace';
+          ctx.fillText('GENERATED LOCALLY · PLACARD ARCHIVAL EDITION', 112, pY + 448);
+
+          // Trigger download
+          const link = document.createElement('a');
+          link.download = `placard-${art.id}.png`;
+          link.href = canvas.toDataURL('image/png');
+          link.click();
+          showToast('Placard PNG Downloaded');
+        });
+      }
+
+      /* ======================================================================
+         10. EVENT LISTENERS
+         ====================================================================== */
+      function handleFileUpload(file) {
+        if (!file || !file.type.startsWith('image/')) {
+          showToast('Please select an image file');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = async (e) => {
+          const dataUrl = e.target.result;
+          const palette = await extractPaletteFromDataUrl(dataUrl);
+          runSearch({
+            queryType: 'image',
+            queryImage: dataUrl,
+            queryLabel: 'YOUR PHOTOGRAPH',
+            queryMeta: file.name.slice(0, 24).toUpperCase(),
+            tags: ['portrait', 'warm', 'study'],
+            palette
+          });
+        };
+        reader.readAsDataURL(file);
+      }
+
+      dropZone.addEventListener('click', () => fileInput.click());
+      dropZone.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          fileInput.click();
+        }
+      });
+
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          handleFileUpload(e.target.files[0]);
+          fileInput.value = '';
+        }
+      });
+
+      ['dragenter', 'dragover'].forEach((evt) => {
+        dropFrame.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dropFrame.classList.add('drag-over');
+        });
+      });
+      ['dragleave', 'drop'].forEach((evt) => {
+        dropFrame.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dropFrame.classList.remove('drag-over');
+        });
+      });
+      dropFrame.addEventListener('drop', (e) => {
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleFileUpload(e.dataTransfer.files[0]);
+        }
+      });
+
+      // Mode Toggle
+      modeUploadBtn.addEventListener('click', () => {
+        state.mode = 'upload';
+        modeUploadBtn.classList.add('active');
+        modeUploadBtn.setAttribute('aria-selected', 'true');
+        modeVibeBtn.classList.remove('active');
+        modeVibeBtn.setAttribute('aria-selected', 'false');
+        dropZone.classList.remove('hidden');
+        vibePanel.classList.remove('active');
+      });
+
+      modeVibeBtn.addEventListener('click', () => {
+        state.mode = 'vibe';
+        modeVibeBtn.classList.add('active');
+        modeVibeBtn.setAttribute('aria-selected', 'true');
+        modeUploadBtn.classList.remove('active');
+        modeUploadBtn.setAttribute('aria-selected', 'false');
+        dropZone.classList.add('hidden');
+        vibePanel.classList.add('active');
+        vibeInput.focus();
+      });
+
+      vibeForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = vibeInput.value.trim();
+        if (!text) {
+          showToast('Enter a mood or scene to search');
+          return;
+        }
+        const words = text.split(/\s+/).filter((w) => w.length > 2);
+        runSearch({
+          queryType: 'vibe',
+          queryLabel: 'VIBE QUERY',
+          queryMeta: 'TEXT EMBEDDING',
+          queryVibeText: text,
+          tags: words
+        });
+      });
+
+      document.querySelectorAll('.vibe-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          const text = chip.getAttribute('data-vibe');
+          vibeInput.value = text;
+          const words = text.split(/\s+/).filter((w) => w.length > 2);
+          runSearch({
+            queryType: 'vibe',
+            queryLabel: 'VIBE QUERY',
+            queryMeta: 'TEXT EMBEDDING',
+            queryVibeText: text,
+            tags: words
+          });
+        });
+      });
+
+      // Reveal Actions
+      downloadPlacardBtn.addEventListener('click', downloadPlacardPng);
+
+      walkGalleryBtn.addEventListener('click', () => {
+        const current = state.activeMatch;
+        if (!current) return;
+        runSearch({
+          queryType: 'artwork',
+          queryImage: current.imageUrl,
+          queryLabel: 'GALLERY WALK · SOURCE',
+          queryMeta: `CAT. NO. ${current.id}`,
+          tags: current.tags,
+          palette: current.palette,
+          excludeId: current.id
+        });
+      });
+
+      function resetToLanding() {
+        setView('landing');
+      }
+
+      newPhotoBtn.addEventListener('click', resetToLanding);
+      logoBtn.addEventListener('click', resetToLanding);
+
+      // About Modal
+      aboutBtn.addEventListener('click', () => aboutModal.classList.add('open'));
+      closeModalBtn.addEventListener('click', () => aboutModal.classList.remove('open'));
+      aboutModal.addEventListener('click', (e) => {
+        if (e.target === aboutModal) aboutModal.classList.remove('open');
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') aboutModal.classList.remove('open');
+      });
+
+      /* ======================================================================
+         11. INITIALIZATION — GENERATE PROCEDURAL ARTWORKS
+         ====================================================================== */
+      MET_COLLECTION.forEach((art) => {
+        art.imageUrl = renderArtworkCanvas(art, 480, 600);
+      });
+      SAMPLES.forEach((sample) => {
+        sample.imageUrl = renderArtworkCanvas(sample, 400, 400);
+      });
+      renderSamples();
+    })();
+  </script>
+</body>
+</html>
