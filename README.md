@@ -1,8 +1,13 @@
 # Placard
 
-**Find your visual art twin.** Upload a photo, or describe a mood, and Placard finds the closest match among **14,751 public-domain artworks** from four museums. The AI runs **entirely in your browser**, and the site is hosted on Cloudflare Pages for **$0**.
+**Find your visual art twin.** Upload a photo, or describe a mood, and Placard finds the closest match among **14,751 public-domain artworks** from four museums. The AI runs **entirely in your browser**, and the site is hosted on Cloudflare Workers (static assets) for **$0**.
 
 **Live:** [placard.ahmedashraaff.dev](https://placard.ahmedashraaff.dev)
+
+![Placard: a rainy street photo matched to a Marville street photograph, a vibe search for "moody rainy night", and a walk to the next nearest work](docs/demo.gif)
+
+> [!NOTE]
+> **First search downloads the model once.** The sample photos and vibe chips work instantly. Your own photo or text pulls the CLIP encoder the first time: about 53 MB for photos and 73 MB for text on WebGPU, or 89 MB and 64 MB on the WASM fallback. After that it is cached, and a progress bar shows the download.
 
 - **Photo match:** your cat, your coffee, your rainy window, matched to a museum piece by subject, composition, and color.
 - **Describe a vibe:** "moody rainy night", "quiet marble portrait".
@@ -39,7 +44,7 @@ flowchart LR
     E --> F["Per-row int4 quantization"]
   end
 
-  F --> G[("Static shards on Cloudflare Pages: embeddings-*.bin and metadata-*.json")]
+  F --> G[("Static shards on Cloudflare (Worker static assets): embeddings-*.bin and metadata-*.json")]
 
   subgraph Browser["Browser (Web Worker)"]
     H["Photo"] --> I["224x224 LUT preprocessing"]
@@ -58,6 +63,14 @@ flowchart LR
 ### 1. The model: CLIP in the browser
 
 Placard uses **CLIP ViT-B/32** (`openai/clip-vit-base-patch32` offline, and its ONNX port [`Xenova/clip-vit-base-patch32`](https://huggingface.co/Xenova/clip-vit-base-patch32) in the browser via [Transformers.js](https://huggingface.co/docs/transformers.js)). CLIP maps images and text into the **same 512-dimensional space**. That shared space is why one index can answer both "find art like this photo" and "find art that feels like *a moody rainy night*".
+
+**Why ViT-B/32 and not something newer.** Everything has to download to a phone and run there, so size wins over the last few points of accuracy:
+
+- It has a maintained ONNX port for Transformers.js with `q4f16` weights, so the photo encoder is 53 MB.
+- Its 512-dim vectors keep the index at 260 bytes per artwork. ViT-L/14 and SigLIP base use 768 dims, which grows the index by half, and their weights are larger.
+- ViT-B/16 has the same 512 dims and similar weights, but runs about 4× the image patches (196 vs 49), so it is slower on a phone.
+
+A newer model may well match better. That has not been measured yet. The [match-quality check](#8-match-quality-check) is the way to compare them on the same works.
 
 | Runtime | Backend | Weights | Vision / Text download |
 |---|---|---|---|
@@ -124,6 +137,24 @@ Every artwork's vector is already in the index. "Walk the Gallery" dequantizes r
 
 Raw cosine values like `0.31` mean little to people. Each mode maps its final score onto a **58–99% match** with its own curve: a normalized logistic for photo and walk (tuned to each mode's score distribution), and a linear map for vibe. Python uses the same calibration, so precomputed samples and live results agree.
 
+The percentage is a display scale, not a probability. A 90% match is not "90% likely to be right". It only ranks results within one mode, and each curve is tuned to spread out that mode's typical scores.
+
+### 8. Match-quality check
+
+Most matches have no right answer: there is no correct painting for your cat. One case does. If you photograph an artwork that is in the index, Placard should find it. [`scripts/eval_retrieval.py`](scripts/eval_retrieval.py) tests that:
+
+1. It samples works from each museum (seeded) and downloads the museum image.
+2. It turns each one into a phone-style photo: wall around the frame, loose crop, tilt and keystone, room lighting and white balance, blur, JPEG.
+3. It embeds the photo with the same CLIP model and mean-centering, scans the published int4 index, and applies the photo reranker.
+4. It reports Recall@1, @5 and @10, mean reciprocal rank, and the match % of the right work against the best wrong one. A clean copy of each image is run too, as a check on int4 quantization.
+
+```bash
+py -I scripts/eval_retrieval.py --per-museum 50 --device auto
+py -I scripts/eval_retrieval.py --self-check     # index only, no model or downloads
+```
+
+The [Match quality](.github/workflows/match-quality.yml) workflow runs it on CPU when the script or the index changes, and puts the report in the run summary.
+
 ---
 
 ## Runtime & Privacy
@@ -133,8 +164,8 @@ sequenceDiagram
   participant U as User
   participant M as Main thread
   participant W as CLIP Web Worker
-  participant P as Cloudflare Pages (static)
-  participant F as /api/img Function
+  participant P as Cloudflare static assets
+  participant F as /api/img Worker route
 
   U->>M: Drop a photo
   M->>M: Resize to 224x224, LUT tensor, palette
@@ -149,7 +180,7 @@ sequenceDiagram
 ```
 
 - **No search server.** Inference, scanning, filtering, and reranking all run in [`web/src/workers/clip.worker.ts`](web/src/workers/clip.worker.ts).
-- **One tiny Function.** [`functions/api/img.ts`](functions/api/img.ts) is an allowlisted, edge-cached image proxy. It's used for Art Institute images, whose CDN requires a museum Referer, and for PNG exports, so the canvas isn't tainted by cross-origin images. [`_routes.json`](web/public/_routes.json) limits the Function to `/api/img`, so static assets never trigger Function invocations.
+- **One small Worker route.** [`functions/api/img.ts`](functions/api/img.ts) is an allowlisted, edge-cached image proxy. It is used for PNG exports, so the canvas isn't tainted by cross-origin images, and for Art Institute images when the page is served over plain HTTP (local dev). `run_worker_first = ["/api/img"]` in [`wrangler.toml`](wrangler.toml) sends only that path to the Worker, so static assets never invoke it.
 - **Instant filters.** Department, era, and museum filters use precomputed `Uint8Array` masks inside the scan.
 - **Offline-capable PWA.** The service worker precaches only the ~250 KB app shell and caches shards on demand.
 - **Local gallery.** Saved works live in IndexedDB and can be shared as `?collection=` deep links.
@@ -171,7 +202,7 @@ sequenceDiagram
 ```text
 _shared/      Contracts: model & search math, data schema, client architecture, design tokens
 stages/       Offline pipeline: 01_curate → 02_acquire → 03_embed (each has a pass/fail check)
-scripts/      ingest_met.py (Met + shared math) and ingest_museums.py (AIC, CMA, NGA + sharding)
+scripts/      ingest_met.py (Met + shared math), ingest_museums.py (AIC, CMA, NGA + sharding), eval_retrieval.py (match-quality check)
 web/          Vite SPA: src/workers/clip.worker.ts, src/lib/*, public/data/* (the static index)
 functions/    worker.ts (Worker entry point) and api/img.ts (allowlisted museum image proxy)
 tests/        Vitest suites

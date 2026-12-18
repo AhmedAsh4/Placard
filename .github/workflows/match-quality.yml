@@ -1,0 +1,51 @@
+name: Match quality
+
+# Runs scripts/eval_retrieval.py: phone-style photos of indexed artworks,
+# checked against the published index. Runs when the script, the index
+# manifest or this file changes, or by hand from the Actions tab.
+on:
+  workflow_dispatch:
+    inputs:
+      per_museum:
+        description: Works sampled per museum
+        default: "50"
+  push:
+    paths:
+      - scripts/eval_retrieval.py
+      - web/public/data/manifest.json
+      - .github/workflows/match-quality.yml
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install CPU-only dependencies
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install "transformers>=4.44,<5" httpx pillow numpy tqdm
+      - name: Check the index
+        run: python -I scripts/eval_retrieval.py --self-check --per-museum 500
+      - name: Run the match-quality check
+        run: python -I scripts/eval_retrieval.py --per-museum "${{ inputs.per_museum || '50' }}" --device cpu
+      - name: Publish the report
+        if: always()
+        run: |
+          f=stages/eval/output/report.md
+          [ -f "$f" ] || exit 0
+          cat "$f" >> "$GITHUB_STEP_SUMMARY"
+          msg=$(sed ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g' "$f")
+          echo "::notice title=Match quality report::$msg"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: match-quality
+          path: stages/eval/output/
+          if-no-files-found: ignore
