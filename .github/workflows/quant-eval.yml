@@ -1,0 +1,50 @@
+name: Storage-format check
+
+# Runs scripts/eval_quant.py: rebuilds float vectors for the index from museum
+# images, then compares match quality for float32, float16, int8, int4, binary
+# and int4/binary search with float16 re-scoring. Test only: it publishes nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      queries_per_museum:
+        description: Phone-photo queries per museum
+        default: "300"
+  push:
+    branches:
+      - claude/quant-eval
+    paths:
+      - scripts/eval_quant.py
+      - .github/workflows/quant-eval.yml
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install CPU-only dependencies
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install "transformers>=4.44,<5" httpx pillow numpy tqdm
+      - name: Check the quantizer math
+        run: python -I scripts/eval_quant.py --self-test
+      - name: Run the storage-format check
+        run: python -I scripts/eval_quant.py --queries-per-museum "${{ inputs.queries_per_museum || '300' }}" --device cpu
+      - name: Publish the report
+        if: always()
+        run: |
+          f=stages/eval/output/quant_report.md
+          [ -f "$f" ] || exit 0
+          cat "$f" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: storage-format-check
+          path: stages/eval/output/
+          if-no-files-found: ignore
